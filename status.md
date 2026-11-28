@@ -103,6 +103,35 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - For owner review later (screen-by-screen): the "Also in My Jobs" link row, the Tools label for AI Studio, and Profile sub-navigation wording.
 - Carryover: Phase 2 next, on `phase-2-reliability` stacked on this branch.
 
+## 2026-11-29 — Phase 2 — Stop failures and endless loading
+
+- State: Done locally, except 2.6 (needs the owner; see below). Branch `phase-2-reliability`, stacked on `phase-1-navigation`, not pushed.
+- Work:
+  - **Client (`client.ts`)**: `api()` checks status and content type before parsing. HTML or empty bodies are classified by status (`gateway_timeout` for 504, `server_unreachable` for other 5xx, `rate_limited` for 429), a dropped connection is `offline`, and deadlines are 15 s for reads, 30 s for writes and 300 s for `ai/*` writes. It throws `ApiError { code, status, retryAfter, requestId }` with readable text. `apiForm()` gives uploads (120 s) the same handling; `responseError()` covers downloads.
+  - **Retries (2.8)**: reads retry once after `offline`/503/504, honouring `Retry-After` (capped at 10 s). Writes are never replayed. `writeThenConfirm()` re-reads after an uncertain failure; Discover's Save uses it, and `GET /api/catalog/[id]` now returns this account's `saved` / `personalJobId`. Every AI call that reaches a provider is a POST, so none is retried; AI GETs only read stored records.
+  - **Messages (2.2)**: `src/lib/error-messages.ts` gives every code a sentence and a next action (Retry · Sign in again · Reload page · Edit your input · Free up space or contact the owner · Try again later). A test scans `src/` for `new AppError("…")` and for codes written directly in API routes. AI Studio, Application fill, Direct discovery, Tailored CV, Answer memory, Candidate editor, Swipe and the classic client now use it, keeping a few overrides that state screen-specific limits.
+  - **Server (2.3)**: connection and pool errors (P1001/P1002/P1008/P1017/P2024, init errors) → `503 database_unavailable` + `Retry-After: 5`; storage full → 507; anything else → `500 server_error`. Error bodies are `{ error, requestId }`, with an `x-request-id` header (Vercel's ID when present) on every account API response. Logs: `api_error · GET /api/x · code · 12ms · id`, codes only. The catch-all API route also stopped reporting every failure as a database outage.
+  - **Signed out vs outage (2.4)**: only a 401 redirects to sign-in. A 403 shows a "You don't have access" page, and any other failure while reading the session reaches `src/app/error.tsx` ("Can't reach JobCompass right now · Retry · Reload page"). A 401 from any client call shows "Your session ended · Sign in again", linking to `/sign-in?next=<same URL>` (validated by `safeNextPath`).
+  - **Self-inflicted load (2.5)**: Discover and Swipe no longer call `POST /api/catalog/refresh` on visit or every 5 minutes, and the silent 60 s re-query is gone. A one-row `GET /api/catalog/freshness` check every 2 minutes shows "New jobs found · Refresh"; the list only reloads on click. I left the refresh transaction's 90 s ceiling as is: it is per board and doesn't block readers under Postgres MVCC.
+  - **Loading (2.7)**: `useResource` aborts the old request on a key change and never returns rows from another key. `phase` is loading · slow (after 8 s) · refreshing · ready · empty · error. `LoadState` is used on Discover List, Swipe and My Jobs (Retry plus a link elsewhere when slow).
+  - **Baseline (2.9)**: `Server-Timing` (auth · db · rank · serialize; db includes rank) on `/api/catalog`, `/api/matches/deck` and `/api/job-workspace`. `scripts/measure-reads.mjs` measures them on the local fixture.
+  - Also fixed: tailored CV renders now keep the zip entry date, so saving the same draft twice can't create a duplicate CV asset. The old behaviour was a timing-dependent bug that once failed `job-workspace.test.ts`.
+- Baseline (local, production build, embedded PostgreSQL, release fixture of 3,005 jobs on 3 boards; ms; cold = first request after server start, warm = median of 5):
+
+  | Read | Cold | Warm | db | rank | auth |
+  | --- | --- | --- | --- | --- | --- |
+  | Discover List | 196 | 32 | 15 | 4 | 10 |
+  | Discover List, keyword | 20 | 18 | 12 | 4 | 2 |
+  | For you | 79 | 77 | 71 | 65 | 2 |
+  | Swipe deck | 152 | 103 | 93 | 70 | 3 |
+  | My Jobs, matching | 113 | 86 | 78 | 59 | 2 |
+  | My Jobs, saved | 16 | 14 | 7 | — | 2 |
+
+  Serialize was under 1 ms everywhere. The fixture is about 25× smaller than production (~70–90k jobs), so these are a floor, not the Phase 5 "before". Phase 5.1 should rerun the script on the synthetic production-size catalogue. Ranking (For you, Swipe, My Jobs matching) is already the largest share.
+- 2.6, owner action needed (Claude may not read `.env*` or hosted settings). In the Neon console → project → Settings/Branches: note the **region** (aim: AWS Singapore `ap-southeast-1`, next to Vercel `sin1`), whether **scale to zero / autosuspend** is on and after how long, and the compute size. In Vercel → Project → Settings → Environment Variables: check that `DATABASE_URL`'s host contains `-pooler` (pooled). If the URL has `connection_limit`, note the number; 1–5 is typical for serverless. Tell Claude only: provider, region, pooled yes/no, autosuspend yes/no and the timeout, never the URL. A cold-start reading: after the project has been idle past the autosuspend time, open Discover once and note the first `Server-Timing` `db` value from the browser's Network tab. If the region isn't Singapore, the fix is a Neon branch/project in `ap-southeast-1` and a database move, which is a production change for the owner to decide.
+- Verification (local embedded PostgreSQL; `.env` not read): `npm run lint`, `npm run typecheck` pass; `npm test` 197/197 (new: `client.test.ts` 11, `error-messages.test.ts` 4, `http-errors.test.ts` 5, navigation +2); `npm run build` passes; `npm run test:browser` 54 checks pass, including new ones for an HTML 504 (readable message, Retry, search kept), an expired session (Sign in again with `?next=`), a slow earlier search never replacing newer results, and zero `catalog/refresh` calls from Discover; `npm run test:workspace` 14/14. The earlier profile-retry browser check now fails both attempts, because reads retry once by themselves. Not covered by an automated browser check: the server-side outage screen. It needs the database stopped mid-session; `sessionOutcome()` is unit-tested instead.
+- Carryover: Phase 3 next.
+
 ## Entry format for later sessions
 
 ```markdown

@@ -770,6 +770,88 @@ try {
   check(
     "The selected Discover job lives in the URL: Back closes it, Forward and direct links reopen it",
   );
+  let refreshCalls = 0;
+  const countRefresh = (r) => {
+    if (r.url().includes("/api/catalog/refresh")) refreshCalls++;
+  };
+  page.on("request", countRefresh);
+  const isCatalogList = (url) => url.pathname === "/api/catalog";
+  await page.route(isCatalogList, (route) =>
+    route.fulfill({
+      status: 504,
+      contentType: "text/html",
+      body: "<html><body>Gateway Timeout</body></html>",
+    }),
+  );
+  await page.goto(origin + "/discover?q=Kotlin");
+  await page.getByRole("alert").filter({ hasText: "took too long" }).waitFor();
+  assert.equal(
+    await page
+      .getByLabel("What are you looking for?", { exact: true })
+      .inputValue(),
+    "Kotlin",
+  );
+  await page.unroute(isCatalogList);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page
+    .getByRole("heading", { name: "1 matching jobs", exact: true })
+    .waitFor();
+  check(
+    "A gateway timeout page ends in a readable message with Retry and keeps the search",
+  );
+  await page.route(isCatalogList, (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "unauthenticated" }),
+    }),
+  );
+  await page.goto(origin + "/discover?q=Kotlin");
+  const signInAgain = page.getByRole("link", {
+    name: "Sign in again",
+    exact: true,
+  });
+  await signInAgain.waitFor();
+  assert.equal(
+    await signInAgain.getAttribute("href"),
+    "/sign-in?next=%2Fdiscover%3Fq%3DKotlin",
+  );
+  await page.unroute(isCatalogList);
+  check("An expired session offers Sign in again and returns to the same page");
+  const slowDesigner = (url) =>
+    isCatalogList(url) && url.searchParams.get("q") === "Designer";
+  await page.route(slowDesigner, async (route) => {
+    await delay(2500);
+    await route.continue().catch(() => {});
+  });
+  await page.goto(origin + "/discover?q=Designer");
+  await page
+    .getByLabel("What are you looking for?", { exact: true })
+    .fill("Kotlin");
+  await page.getByRole("button", { name: "Search jobs", exact: true }).click();
+  await page
+    .getByRole("heading", { name: "1 matching jobs", exact: true })
+    .waitFor();
+  await delay(3000);
+  assert.equal(
+    await page
+      .getByRole("heading", { name: "1 matching jobs", exact: true })
+      .count(),
+    1,
+  );
+  assert.equal(
+    await page
+      .locator(".catalog-card h3")
+      .allTextContents()
+      .then((t) => t.join("|")),
+    "Kotlin Platform Engineer",
+  );
+  await page.unroute(slowDesigner);
+  page.off("request", countRefresh);
+  assert.equal(refreshCalls, 0, "Discover must not start catalogue refreshes");
+  check(
+    "A slow earlier search never replaces newer results, and Discover starts no refresh work",
+  );
   await page.goto(origin + "/discover?view=list");
   let direct = 0;
   await page.route("**/api/direct-discovery", async (route) => {
@@ -860,7 +942,9 @@ try {
   check("Application notes and timeline work without AI tools");
   let profileLoads = 0;
   await page.route("**/api/profile", async (route) => {
-    if (route.request().method() === "GET" && profileLoads++ === 0)
+    // Reads retry once by themselves, so fail both attempts to reach the
+    // manual Retry.
+    if (route.request().method() === "GET" && profileLoads++ < 2)
       return route.fulfill({
         status: 503,
         contentType: "application/json",
@@ -873,7 +957,7 @@ try {
     .getByRole("button", { name: "Retry loading profile", exact: true })
     .click();
   await page.getByLabel("Target roles", { exact: false }).waitFor();
-  assert.ok(profileLoads >= 2);
+  assert.ok(profileLoads >= 3);
   await page.unroute("**/api/profile");
   check(
     "A failed profile load offers Retry and recovers without reloading the page",

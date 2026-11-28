@@ -75,7 +75,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | Phase | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
 | 1 | Simple navigation: 4 main places | — | Done |
-| 2 | Stop failures and endless loading | — | Ready |
+| 2 | Stop failures and endless loading | — | Done (2.6 waits on the owner) |
 | 3 | Search results you can scan | 1, 2 | Planned |
 | 4 | Search features and filters | 2, 3 | Planned |
 | 5 | Fast catalogue, matching and My Jobs reads | 2, 3, 4 | Planned |
@@ -139,41 +139,47 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 
 Quick wins first (2.1–2.5). They fix most of what you see, with little risk.
 
-- [ ] **2.1 Safe response handling** (`src/components/workspace/client.ts`)
+- [x] **2.1 Safe response handling** (`src/components/workspace/client.ts`)
   - Check `response.ok` and `content-type` **before** parsing. Non-JSON or empty body → classify by status (`gateway_timeout` for 504, `server_unreachable` for other 5xx HTML).
   - Add an `AbortController` deadline: 15 s for reads, 30 s for normal writes. AI and upload routes keep their own longer deadlines (`maxDuration` 300 s).
   - Network failure (`TypeError: Failed to fetch`) → `offline` class.
   - Throw a typed `ApiError { code, status, retryAfter, requestId }` instead of `new Error(string)`. Keep `error.message` readable so existing callers still work.
-- [ ] **2.2 One readable error catalogue** (new `src/lib/error-messages.ts`)
+- [x] **2.2 One readable error catalogue** (new `src/lib/error-messages.ts`)
   - Plain-language text **and** a next action for all 108 `AppError` codes plus the client classes from 2.1 (Retry · Sign in again · Reload page · Edit your input · Free up space/contact owner).
   - Merge the separate maps now in `AiStudio.tsx`, `ApplicationFill.tsx`, `DirectDiscovery.tsx`, `TailoredCv.tsx`, `VerdictPanel.tsx` and `classic/common.tsx`.
   - Add a test that greps every `new AppError("…")` code and fails if one has no message.
-- [ ] **2.3 Honest server error codes** (`src/lib/http.ts`, `src/lib/db-errors.ts`)
+  - Done: `src/lib/error-messages.ts` covers every `AppError` code plus server and client classes; a test scans the source for missing codes. Screens keep a few overrides where they state specific limits (for example AI Studio's 3 MB).
+- [x] **2.3 Honest server error codes** (`src/lib/http.ts`, `src/lib/db-errors.ts`)
   - Prisma connection errors (`P1001`, `P1002`, `P1008`, `P1017`, `P2024` pool timeout) → `503 database_unavailable` with `Retry-After: 5`.
   - Storage full stays `507 database_storage_full`.
   - Everything else unknown → `500 server_error`. Don't call it a database outage.
   - Log `route · code · duration ms · request id` (use `x-vercel-id` when present). Return `requestId` in error bodies so you can quote it in a bug report. Codes only, never messages, queries or data.
-- [ ] **2.4 Outage ≠ signed out** (`src/app/(workspace)/layout.tsx`, `src/app/page.tsx`, `src/lib/authorization.ts`)
+- [x] **2.4 Outage ≠ signed out** (`src/app/(workspace)/layout.tsx`, `src/app/page.tsx`, `src/lib/authorization.ts`)
   - Redirect to `/sign-in` only for `unauthenticated` (401). `forbidden` (403) shows a "no access" page. Database or unknown errors render a "Can't reach JobCompass right now · Retry" screen through an `error.tsx` boundary.
   - Expired session in a client call → "Your session ended · Sign in again" that returns to the same URL afterwards.
-- [ ] **2.5 Stop the app from slowing itself down** (`CatalogDiscovery.tsx`, `MatchWorkspace.tsx`, `api/catalog/refresh/route.ts`)
+  - Done: `sessionOutcome()` (tested) decides; `src/app/error.tsx` is the outage screen; `NoAccess` is the 403 page; any API 401 shows "Your session ended · Sign in again" with `?next=` back to the same URL (`safeNextPath`).
+- [x] **2.5 Stop the app from slowing itself down** (`CatalogDiscovery.tsx`, `MatchWorkspace.tsx`, `api/catalog/refresh/route.ts`)
   - Remove the on-mount and 5-minute `POST catalog/refresh` from both screens. The GitHub Actions scheduler already refreshes feeds. If a browse-triggered refresh is still wanted, allow at most one per session, and only when the last successful scan is older than the documented freshness window.
   - Remove the silent 60-second list re-fetch. Replace it with a small "New jobs found · Refresh" notice driven by a cheap check (`CatalogSync.finishedAt`). It must never reorder the list under the user.
   - Confirm refresh writes don't hold long transactions while users read (the 90 s `$transaction` timeout in `catalog.ts`). Shorten them or batch smaller if the measurements in 2.9 show contention.
-- [ ] **2.6 Check the hosted database setup** (owner action plus notes; no secrets in files)
+  - Done: no client calls to `POST /api/catalog/refresh`; new `GET /api/catalog/freshness` (one row) drives a "New jobs found · Refresh" notice every 2 min. The 90 s refresh transaction is per board and Postgres readers are not blocked by its row locks (MVCC); left unchanged until hosted measurements show contention.
+- [!] **2.6 Check the hosted database setup** (owner action plus notes; no secrets in files)
   - Confirm the Neon region (should be Singapore / `ap-southeast-1`, next to Vercel `sin1`). Confirm `DATABASE_URL` uses the **pooled** host (`-pooler`) with a sensible `connection_limit` for serverless. Check whether the compute scales to zero, and how long a cold start takes.
   - Record only provider, region, pooled yes/no and cold-start timing in `status.md`. If something needs changing, write exact steps for the owner to apply in Vercel/Neon. Claude does not edit hosted env vars.
-- [ ] **2.7 Loading states that end** (`client.ts` `useResource`, new shared `LoadState` component)
+  - Blocked: needs the owner to read the Neon/Vercel dashboards (Claude may not read `.env*` or hosted settings). Steps are in `status.md`.
+- [x] **2.7 Loading states that end** (`client.ts` `useResource`, new shared `LoadState` component)
   - On a key change: abort the old request and **clear or key-tag** old data, so another tab's or filter's rows never show as current.
   - Separate states: first load · slow (after 8 s: "Still loading… Retry", plus a link to leave) · refreshing (keep shown rows, small status text) · empty · error with inline Retry.
   - Use it first on Discover List, Swipe and My Jobs, then on the other screens with `useResource` (43 call sites).
-- [ ] **2.8 Safe retry only for reads**
+  - Done for Discover List, Swipe and My Jobs (`LoadState`, 8 s slow state). Every other `useResource` screen gets the abort-on-change and key-tagged data automatically but keeps its own loading text; restyle those in Phases 6–8 as each screen is touched.
+- [x] **2.8 Safe retry only for reads**
   - GET: one automatic retry on `offline`/503/504 with backoff, honouring `Retry-After`. Then show the manual Retry.
   - Writes (save, queue, stage change, upload): no blind replay. If the response was lost, re-read the record to see whether it took effect, then show the confirmed state. Keep existing idempotency keys and revision checks.
   - AI and companion calls: never auto-retry. Keep their existing uncertain-outcome rules.
-- [ ] **2.9 Measure a baseline**
+- [x] **2.9 Measure a baseline**
   - Add a `Server-Timing` header (auth · db · rank · serialize) to `/api/catalog`, `/api/matches/deck` and `/api/job-workspace`.
   - Record cold and warm timings for Discover List, Swipe and My Jobs, locally with fixtures and, if the owner agrees, a few hosted reads. Put the numbers in `status.md`. They become the "before" for Phase 5.
+  - Done: `Server-Timing` (auth · db · rank · serialize; db includes rank) on all three routes, and `x-request-id` on every account API response. Local baseline from `scripts/measure-reads.mjs` is in `status.md`. Hosted reads need the owner's OK.
 
 **Done when** fixture tests simulate: slow response, disconnect, expired session, HTML gateway page, 429, 503, 507, 500, and a save whose response is lost. Each one ends with the right message and next step, keeps the user's inputs and filters, and never spins forever. Rapid tab or filter changes never show stale rows. Discover no longer triggers refresh work or 60 s re-queries. A database outage shows a retry screen, not sign-in. `npm run lint`, `npm run typecheck` and `npm test` pass.
 
