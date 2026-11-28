@@ -282,6 +282,12 @@ try {
     .getByRole("button", { name: "Create account", exact: true })
     .click();
   await page.waitForURL("**/discover");
+  // Discover opens the list for everyone; swipe matching is one click away.
+  await page
+    .getByRole("heading", { name: "Discover jobs", exact: true })
+    .waitFor();
+  await page.getByRole("link", { name: "Swipe", exact: true }).click();
+  await page.waitForURL(/view=swipe/);
   await page
     .getByRole("heading", { name: "Find work that fits you", exact: true })
     .waitFor();
@@ -451,7 +457,7 @@ try {
   check(
     "Failed swipe saves retain the card; retry, persistent queue priority, saved-for-later and undo remain real account data",
   );
-  await page.goto(origin + "/discover");
+  await page.goto(origin + "/discover?view=swipe");
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.locator("#swipe-job-title").waitFor();
   await page.screenshot({
@@ -516,7 +522,7 @@ try {
     "Alex Sample",
   );
   check("Application onboarding persists confirmed facts after reload");
-  await page.getByRole("link", { name: "Answer library", exact: true }).click();
+  await page.getByRole("link", { name: "Answer memory", exact: true }).click();
   await page
     .getByLabel("Question to check", { exact: true })
     .fill("What is your full name?");
@@ -579,12 +585,12 @@ try {
     "Answer inbox saves an explicitly confirmed answer and reuses only confirmed equivalent wording",
   );
   await page
-    .getByRole("link", { name: "Your information", exact: true })
+    .getByRole("link", { name: "Application profile", exact: true })
     .click();
   await page.getByLabel("Full name", { exact: true }).fill("Alex Revised");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor();
-  await page.getByRole("link", { name: "Answer library", exact: true }).click();
+  await page.getByRole("link", { name: "Answer memory", exact: true }).click();
   await page.getByLabel("Question to check", { exact: true }).fill("Full name");
   await page
     .getByRole("button", { name: "Find confirmed answer", exact: true })
@@ -596,7 +602,7 @@ try {
     "Editing a confirmed profile invalidates reuse until the user confirms it again",
   );
   await page
-    .getByRole("link", { name: "Your information", exact: true })
+    .getByRole("link", { name: "Application profile", exact: true })
     .click();
   await page.getByLabel("Full name", { exact: true }).waitFor();
   await page.screenshot({
