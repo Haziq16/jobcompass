@@ -84,6 +84,25 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - Verification: Preview checked in headless Chrome at 1440×900 and 390×844: no horizontal overflow, Inter loaded, needle rotation sampled (−22° → +14° → 0°, open by ~2.7 s), N marker centred over the window. The video couldn't load in the sandbox (network blocked), so the gradient fallback showed instead.
 - Carryover: The owner runs autopilot from Claude Code in VS Code. Template choice (shadcn/ui, Untitled UI…) is still open; until chosen, the app follows `DESIGN.md`. Before running tests, `.env` must point at the local database (`npm run db:start`), never the hosted one.
 
+## 2026-11-29 — Phase 1 — Simple navigation: 4 main places
+
+- State: Complete. Branch `phase-1-navigation` (from `main` at `e80a198`), not pushed.
+- Revision: `99a2cb1` adds the roadmap and status log; Phase 1 commits follow on the same branch.
+- Work:
+  - One navigation config (`src/components/workspace/navigation.ts`) drives the sidebar, the mobile menu and the top-bar title: **Discover · My Jobs · Profile · Settings**, plus **AI Studio** under "Tools" when the AI preview is on. Each entry has its own icon. Legacy pages keep their section highlighted and show a sub-title (for example "My Jobs / To apply").
+  - `/` and the logo go to `/discover`. Discover opens the list for everyone, with an **All jobs · For you · Swipe** switch (`?view=for-you`, `?view=swipe`; Swipe only for match-enabled accounts). `?view=list` redirects to `/discover` and keeps other params; `?forYou=true` still opens For you.
+  - The selected Discover job is in `?job=`. Opening a job pushes a history entry, so Back closes it and Forward reopens it, and a direct link opens it even when it isn't on the current page. Search, filter and page changes are pushed to history. My Jobs uses `?job=` and still reads the old `?selected=`.
+  - My Jobs: the "Queue" tab is now "To apply", the heading reads "My Jobs", and an "Also in My Jobs" row links to `/queue`, `/saved`, `/applications` and `/jobs`.
+  - Profile has sub-navigation: **CV & profile · Application profile · Answer memory** (preview accounts only). Inside Answer memory, the Answer library / Answers needed tabs remain.
+  - Decision: `/queue` is **not redirected yet**. It is the only place with queue priority, the "Removed" state and the Applied confirmation for queued roles. It stays linked from My Jobs until 6.7.
+  - `scripts/test.mjs` now refuses to run unless `DATABASE_URL` points at 127.0.0.1 or localhost, so tests can never create or migrate a database on the hosted server.
+- Local environment fixes (nothing committed): `node_modules` was older than `package-lock.json` (Next 16.4.2 installed vs 16.4.6 locked, zod 4.3.6 vs 4.6.7), and the Prisma client was stale. That caused 20 baseline test failures and a `next build` security stop. I ran `npm install` (lockfile unchanged), `prisma generate` and `next typegen`, and removed stale `.next/dev/types`. The git checkout is owned by another Windows account (`CodexSandboxOffline`), so git runs here with a per-process `safe.directory` setting; global git config was not changed.
+- Verification (local embedded PostgreSQL, `DATABASE_URL` set explicitly to 127.0.0.1:54329; `.env` not read):
+  - `npm run lint` and `npm run typecheck` pass. `npm test`: 175/175, including the new `tests/navigation.test.ts` (8 tests). One earlier full run had a single failure: a sign-in transaction ran 5.2 s against Prisma's 5 s limit on this machine. That file passed when re-run alone and in the next full run, so it is a timing flake to watch.
+  - `npm run build` passes. `npm run test:browser`: 51 checks pass. New checks: Back/Forward/direct link for `?job=`; a regular account sees exactly Discover · My Jobs · Profile · Settings with no Swipe; `?view=list` redirects with the query kept. `npm run test:workspace`: 14/14.
+- For owner review later (screen-by-screen): the "Also in My Jobs" link row, the Tools label for AI Studio, and Profile sub-navigation wording.
+- Carryover: Phase 2 next, on `phase-2-reliability` stacked on this branch.
+
 ## Entry format for later sessions
 
 ```markdown

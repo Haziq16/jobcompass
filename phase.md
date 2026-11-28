@@ -74,7 +74,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 
 | Phase | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
-| 1 | Simple navigation: 4 main places | — | Ready |
+| 1 | Simple navigation: 4 main places | — | Done |
 | 2 | Stop failures and endless loading | — | Ready |
 | 3 | Search results you can scan | 1, 2 | Planned |
 | 4 | Search features and filters | 2, 3 | Planned |
