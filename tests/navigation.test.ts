@@ -1,0 +1,132 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  activeSection,
+  catalogQuery,
+  discoverView,
+  discoverViewHref,
+  navigation,
+  pageTitle,
+  visibleNavigation,
+} from "../src/components/workspace/navigation";
+import { legacyRedirect } from "../src/lib/legacy-routes";
+
+test("navigation has four main places with distinct labels and icons", () => {
+  const main = navigation.filter((entry) => entry.group === "main");
+  assert.deepEqual(
+    main.map((entry) => entry.label),
+    ["Discover", "My Jobs", "Profile", "Settings"],
+  );
+  assert.equal(
+    new Set(navigation.map((entry) => entry.label)).size,
+    navigation.length,
+  );
+  assert.equal(
+    new Set(navigation.map((entry) => entry.icon)).size,
+    navigation.length,
+  );
+});
+
+test("tools appear only with the matching feature access", () => {
+  const labels = (access: { matches: boolean; ai: boolean }) =>
+    visibleNavigation(access).map((entry) => entry.label);
+  assert.deepEqual(labels({ matches: false, ai: false }), [
+    "Discover",
+    "My Jobs",
+    "Profile",
+    "Settings",
+  ]);
+  assert.ok(labels({ matches: true, ai: true }).includes("AI Studio"));
+  assert.ok(!labels({ matches: true, ai: false }).includes("AI Studio"));
+});
+
+test("legacy and nested pages highlight their section", () => {
+  const section = (path: string) => activeSection(path)?.label;
+  assert.equal(section("/discover"), "Discover");
+  for (const path of [
+    "/my-jobs",
+    "/queue",
+    "/saved",
+    "/jobs",
+    "/applications/abc",
+    "/prepare",
+    "/apply/x",
+  ])
+    assert.equal(section(path), "My Jobs", path);
+  assert.equal(section("/application-profile"), "Profile");
+  assert.equal(section("/settings"), "Settings");
+  assert.equal(section("/assistant"), "AI Studio");
+  // A prefix match must be a whole path segment.
+  assert.equal(section("/jobsearch"), undefined);
+});
+
+test("page titles keep the sidebar label and name the sub-page", () => {
+  assert.deepEqual(pageTitle("/queue"), {
+    section: "My Jobs",
+    page: "To apply",
+  });
+  assert.deepEqual(pageTitle("/my-jobs"), { section: "My Jobs", page: null });
+  assert.deepEqual(pageTitle("/application-profile"), {
+    section: "Profile",
+    page: "Application profile",
+  });
+});
+
+test("Discover defaults to the list and keeps old view links working", () => {
+  const view = (query: string, matches = true) =>
+    discoverView(new URLSearchParams(query), matches);
+  assert.equal(view(""), "all");
+  assert.equal(view("view=list"), "all");
+  assert.equal(view("view=for-you"), "for-you");
+  assert.equal(view("forYou=true&sort=match"), "for-you");
+  assert.equal(view("view=swipe"), "swipe");
+  // Accounts without the swipe preview get the list instead of a dead end.
+  assert.equal(view("view=swipe", false), "all");
+});
+
+test("switching views keeps the search words and drops view-only state", () => {
+  const params = new URLSearchParams(
+    "q=nurse&location=Leeds&page=3&remote=true&job=x",
+  );
+  assert.equal(
+    discoverViewHref(params, "all"),
+    "/discover?q=nurse&location=Leeds",
+  );
+  assert.equal(
+    discoverViewHref(params, "swipe"),
+    "/discover?q=nurse&location=Leeds&view=swipe",
+  );
+  assert.equal(discoverViewHref(new URLSearchParams(), "all"), "/discover");
+});
+
+test("the catalogue query follows the chosen view", () => {
+  const params = new URLSearchParams("view=for-you&q=chef&job=abc");
+  assert.equal(catalogQuery(params, true), "q=chef&forYou=true&sort=match");
+  assert.equal(
+    catalogQuery(new URLSearchParams("forYou=true&sort=latest"), false),
+    "sort=latest",
+  );
+  assert.equal(
+    catalogQuery(new URLSearchParams("sort=latest"), true),
+    "sort=latest&forYou=true",
+  );
+});
+
+test("legacy redirects keep query parameters", () => {
+  assert.equal(
+    legacyRedirect("/discover", { view: "list", q: "pilot", tag: ["a", "b"] }, [
+      "view",
+    ]),
+    "/discover?q=pilot&tag=a&tag=b",
+  );
+  assert.equal(
+    legacyRedirect("/discover", { view: "list" }, ["view"]),
+    "/discover",
+  );
+  assert.equal(
+    legacyRedirect("/my-jobs", { state: "saved", tab: "x" }, ["state"], {
+      tab: "saved",
+    }),
+    "/my-jobs?tab=saved",
+  );
+});

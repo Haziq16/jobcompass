@@ -1,35 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import {
-  Compass,
-  Search,
-  Bookmark,
-  BriefcaseBusiness,
-  UserRound,
-  Settings,
-  Sun,
-  Moon,
-  Radio,
-  Sparkles,
-  Menu,
-  X,
-} from "lucide-react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Compass, Sun, Moon, Menu, X } from "lucide-react";
 import { SignOut } from "../AccountControls";
 import { usePersonalAi } from "./PersonalAiContext";
 import { useMatchAccess } from "./MatchAccess";
-const navigation = [
-  ["/my-jobs", "My jobs", BriefcaseBusiness],
-  ["/discover", "Discover", Radio],
-  ["/queue", "Application queue", BriefcaseBusiness],
-  ["/saved", "Shortlist", Bookmark],
-  ["/applications", "Applications", BriefcaseBusiness],
-  ["/jobs", "Job library", Search],
-  ["/profile", "Profile", UserRound],
-  ["/application-profile", "Application profile", UserRound],
-  ["/settings", "Settings", Settings],
-] as const;
+import { activeSection, pageTitle, visibleNavigation } from "./navigation";
 export default function Shell({
   children,
   hosted,
@@ -42,6 +19,9 @@ export default function Shell({
   const pathname = usePathname();
   const { enabled: ai } = usePersonalAi();
   const matches = useMatchAccess();
+  const entries = visibleNavigation({ matches, ai });
+  const current = activeSection(pathname);
+  const title = pageTitle(pathname);
   const [dark, setDark] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
@@ -61,7 +41,7 @@ export default function Shell({
       </a>
       <aside className="upgrade-sidebar" data-expanded={menuOpen}>
         <div className="sidebar-brand-row">
-          <Link className="brand" href="/jobs">
+          <Link className="brand" href="/discover">
             <Compass /> JobCompass<span>.</span>
           </Link>
           <button
@@ -89,32 +69,20 @@ export default function Shell({
             }
           }}
         >
-          {navigation
-            .filter(
-              ([href]) =>
-                !["/queue", "/application-profile"].includes(href) || matches,
-            )
-            .map(([href, label, Icon]) => (
+          {entries.map(({ href, label, icon: Icon, group }, index) => (
+            <Fragment key={href}>
+              {group === "tools" && entries[index - 1]?.group !== "tools" && (
+                <p className="workspace-label">Tools</p>
+              )}
               <Link
-                key={href}
                 href={href}
-                aria-current={pathname.startsWith(href) ? "page" : undefined}
+                aria-current={current?.href === href ? "page" : undefined}
               >
-                <Icon size={18} />
+                <Icon size={18} aria-hidden="true" />
                 {label}
               </Link>
-            ))}
-          {ai && (
-            <Link
-              href="/assistant"
-              aria-current={
-                pathname.startsWith("/assistant") ? "page" : undefined
-              }
-            >
-              <Sparkles size={18} />
-              AI studio
-            </Link>
-          )}
+            </Fragment>
+          ))}
         </nav>
         <div className="account-chip">
           <span className="account-avatar">
@@ -130,14 +98,13 @@ export default function Shell({
         <header className="upgrade-topbar">
           <span>
             Your workspace <span className="muted">/</span>{" "}
-            <strong>
-              {navigation.find(([url]) => pathname.startsWith(url))?.[1] ||
-                (pathname.startsWith("/assistant")
-                  ? "AI studio"
-                  : pathname.startsWith("/prepare")
-                    ? "Application preparation"
-                    : "Application")}
-            </strong>
+            <strong>{title.section}</strong>
+            {title.page && (
+              <>
+                {" "}
+                <span className="muted">/</span> <strong>{title.page}</strong>
+              </>
+            )}
           </span>
           <div>
             <button

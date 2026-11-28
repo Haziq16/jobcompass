@@ -485,7 +485,7 @@ export default function AiStudio() {
     >
       <header className="ai-heading">
         <div>
-          <h1 id="ai-studio-title">AI studio</h1>
+          <h1 id="ai-studio-title">AI Studio</h1>
           <p>
             Your original CV. Clear ATS checks. Jobs matched to your experience.
             Build a stronger application without losing your format.

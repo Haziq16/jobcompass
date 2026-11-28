@@ -1,6 +1,14 @@
 import { PrismaClient } from "@prisma/client";
 import { execFileSync } from "node:child_process";
 const source = new URL(process.env.DATABASE_URL);
+// Tests create and migrate a database next to DATABASE_URL. Never do that on a
+// hosted server: only the local embedded or Docker PostgreSQL is accepted.
+if (!["127.0.0.1", "localhost", "[::1]"].includes(source.hostname)) {
+  console.error(
+    "Refusing to run tests: DATABASE_URL must point at a local PostgreSQL (npm run db:start).",
+  );
+  process.exit(1);
+}
 const adminUrl = new URL(source);
 adminUrl.pathname = "/postgres";
 const db = new PrismaClient({ datasourceUrl: adminUrl.toString() });
@@ -32,6 +40,7 @@ execFileSync(
     "--import=tsx",
     "--test",
     "--test-concurrency=1",
+    "tests/navigation.test.ts",
     "tests/core.test.ts",
     "tests/upgrade.test.ts",
     "tests/direct.test.ts",

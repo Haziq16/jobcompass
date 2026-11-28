@@ -741,6 +741,29 @@ try {
   check(
     "Catalogue search, keyboard-accessible detail and account-private save work end-to-end",
   );
+  await page
+    .getByRole("button", { name: "Kotlin Platform Engineer", exact: true })
+    .click();
+  await page.waitForURL((url) => url.searchParams.has("job"));
+  const linkedJob = page.url();
+  await page.goBack();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  assert.equal(new URL(page.url()).searchParams.has("job"), false);
+  assert.equal(new URL(page.url()).searchParams.get("q"), "Kotlin");
+  await page.goForward();
+  await page.getByRole("dialog").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page.goto(linkedJob);
+  await page
+    .getByRole("dialog")
+    .getByRole("heading", { name: "Kotlin Platform Engineer", exact: true })
+    .waitFor();
+  await page.keyboard.press("Escape");
+  await page.waitForURL((url) => !url.searchParams.has("job"));
+  check(
+    "The selected Discover job lives in the URL: Back closes it, Forward and direct links reopen it",
+  );
   await page.goto(origin + "/discover?view=list");
   let direct = 0;
   await page.route("**/api/direct-discovery", async (route) => {
@@ -776,7 +799,9 @@ try {
     await page
       .getByRole("button", { name: "Open navigation", exact: true })
       .click();
-  await page.getByRole("link", { name: "Job library", exact: true }).click();
+  await page.getByRole("link", { name: "My Jobs", exact: true }).click();
+  await page.waitForURL(/my-jobs/);
+  await page.getByRole("link", { name: "All jobs", exact: true }).click();
   await page
     .getByRole("button", { name: /Product Designer/ })
     .first()
@@ -795,7 +820,11 @@ try {
     .getByRole("heading", { name: "Product Designer", exact: true })
     .waitFor();
   await page.getByRole("button", { name: /^Save/ }).first().click();
-  await page.getByRole("link", { name: "Shortlist", exact: true }).click();
+  await page.getByRole("link", { name: "My Jobs", exact: true }).click();
+  await page.waitForURL(/my-jobs/);
+  await page
+    .getByRole("link", { name: "Saved (job library)", exact: true })
+    .click();
   await page
     .getByRole("button", { name: /Product Designer/ })
     .first()
@@ -937,8 +966,22 @@ try {
   );
   check("Legacy shared-key AI and paid discovery remain disabled server-side");
   assert.equal(
-    await second.getByRole("link", { name: "AI studio", exact: true }).count(),
+    await second.getByRole("link", { name: "AI Studio", exact: true }).count(),
     0,
+  );
+  await second.goto(origin + "/discover?view=list&q=Designer");
+  await second.waitForURL((url) => !url.searchParams.has("view"));
+  assert.equal(new URL(second.url()).searchParams.get("q"), "Designer");
+  assert.deepEqual(
+    await second.locator("#workspace-navigation a").allTextContents(),
+    ["Discover", "My Jobs", "Profile", "Settings"],
+  );
+  assert.equal(
+    await second.getByRole("link", { name: "Swipe", exact: true }).count(),
+    0,
+  );
+  check(
+    "A regular account sees the four main places, no preview tools, and old list links redirect",
   );
   assert.equal(
     (await second.request.get(origin + "/api/ai").then((r) => r.json()))
@@ -963,8 +1006,8 @@ try {
     await page
       .getByRole("button", { name: "Open navigation", exact: true })
       .click();
-  await page.getByRole("link", { name: "AI studio", exact: true }).click();
-  await page.getByRole("heading", { name: "AI studio", exact: true }).waitFor();
+  await page.getByRole("link", { name: "AI Studio", exact: true }).click();
+  await page.getByRole("heading", { name: "AI Studio", exact: true }).waitFor();
   let providerRequests = 0;
   assert.equal(await page.locator(".ai-provider").getAttribute("open"), null);
   assert.equal(
@@ -1633,7 +1676,9 @@ try {
     await page
       .getByRole("button", { name: "Open navigation", exact: true })
       .click();
-  await page.getByRole("link", { name: "Job library", exact: true }).click();
+  await page.getByRole("link", { name: "My Jobs", exact: true }).click();
+  await page.waitForURL(/my-jobs/);
+  await page.getByRole("link", { name: "All jobs", exact: true }).click();
   assert.equal(
     await page
       .getByRole("button", { name: "Open navigation", exact: true })
@@ -1705,7 +1750,7 @@ try {
     await page
       .getByRole("button", { name: "Open navigation", exact: true })
       .click();
-  await page.getByRole("link", { name: "AI studio", exact: true }).click();
+  await page.getByRole("link", { name: "AI Studio", exact: true }).click();
   await page.getByRole("button", { name: "AI settings", exact: true }).click();
   await page
     .locator("#ai-studio:visible")
@@ -1731,7 +1776,7 @@ try {
     await page
       .getByRole("button", { name: "Open navigation", exact: true })
       .click();
-  await page.getByRole("link", { name: "AI studio", exact: true }).click();
+  await page.getByRole("link", { name: "AI Studio", exact: true }).click();
   await page
     .getByRole("button", { name: "AI settings", exact: true })
     .waitFor();
@@ -1777,7 +1822,7 @@ try {
   );
   await page.keyboard.press("Escape");
   await page.goto(origin + "/discover?view=list");
-  await page.getByRole("button", { name: "For you", exact: true }).click();
+  await page.getByRole("link", { name: "For you", exact: true }).click();
   await page.locator(".catalog-match-details").first().waitFor();
   const personalized = await page.request.get(
     origin + "/api/catalog?forYou=true",
