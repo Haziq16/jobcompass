@@ -190,14 +190,31 @@ function Deck({
           {resource.error ? (
             <div className="match-empty" role="alert">
               <h2>We couldn’t load your matches</h2>
-              <p>Your queue and saved decisions are still available.</p>
+              <p>
+                {resource.error} Your queue and saved decisions are still
+                available.
+              </p>
               <button onClick={resource.refresh}>Retry matches</button>
             </div>
           ) : resource.loading ? (
             <div className="match-loading" role="status">
               <div />
-              <h2>Finding your next opportunity…</h2>
-              <p>Checking your preferences against employer listings.</p>
+              <h2>
+                {resource.phase === "slow"
+                  ? "Still loading your matches…"
+                  : "Finding your next opportunity…"}
+              </h2>
+              <p>
+                {resource.phase === "slow"
+                  ? "This is taking longer than usual."
+                  : "Checking your preferences against employer listings."}
+              </p>
+              {resource.phase === "slow" && (
+                <p>
+                  <button onClick={resource.refresh}>Retry</button>{" "}
+                  <Link href="/discover">Browse all jobs instead</Link>
+                </p>
+              )}
             </div>
           ) : job ? (
             <MatchCard
@@ -704,16 +721,6 @@ function EnabledMatchWorkspace() {
     params = useSearchParams(),
     router = useRouter();
   const isQueue = pathname === "/queue";
-  useEffect(() => {
-    if (isQueue) return;
-    const check = () => {
-      if (document.visibilityState === "visible")
-        void api("catalog/refresh", "POST").catch(() => {});
-    };
-    check();
-    const timer = setInterval(check, 300_000);
-    return () => clearInterval(timer);
-  }, [isQueue]);
   const settings = useResource<MatchSettings>("matches/settings");
   const state = ["queued", "saved", "passed", "removed"].includes(
     params.get("state") || "",

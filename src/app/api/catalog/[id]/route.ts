@@ -1,5 +1,5 @@
 import { accountRequest } from "@/lib/account-request";
-import { authDb } from "@/lib/db";
+import { authDb, db } from "@/lib/db";
 import { saveCatalogJob } from "@/lib/catalog";
 import { apiError } from "@/lib/http";
 export const runtime = "nodejs";
@@ -30,7 +30,18 @@ export function GET(req: Request, context: Context) {
     void _keys;
     void _version;
     void _keysHash;
-    return Response.json(publicJob);
+    // This account's own copy, so a save whose reply was lost can be confirmed.
+    const personal = await db.jobSource.findFirst({
+      where: { providerId: job.providerId },
+      select: {
+        job: { select: { id: true, saved: { select: { jobId: true } } } },
+      },
+    });
+    return Response.json({
+      ...publicJob,
+      saved: Boolean(personal?.job.saved),
+      personalJobId: personal?.job.id || null,
+    });
   });
 }
 export function POST(req: Request, context: Context) {

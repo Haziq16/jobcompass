@@ -925,3 +925,23 @@
     padding: 16px;
   }
 }
+.catalog-new-jobs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--release-line);
+  border-radius: 8px;
+  color: var(--release-ink);
+  font-size: 14px;
+}
+.catalog-new-jobs button {
+  min-height: 36px;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .catalog-new-jobs button {
+    min-height: 44px;
+  }
+}

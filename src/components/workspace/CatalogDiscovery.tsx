@@ -14,11 +14,18 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { api, errorCode, useResource } from "./client";
+import {
+  api,
+  errorCode,
+  errorText,
+  useResource,
+  writeThenConfirm,
+} from "./client";
 import JobSearchForm from "./JobSearchForm";
 import DirectDiscovery from "./DirectDiscovery";
 import { usePersonalAi } from "./PersonalAiContext";
 import { catalogQuery } from "./navigation";
+import LoadState from "./LoadState";
 
 type Listing = {
   id: string;
@@ -60,6 +67,8 @@ type Result = {
     refreshing: boolean;
   };
 };
+/** How often Discover asks whether a newer catalogue scan finished. */
+const FRESHNESS_CHECK_MS = 120_000;
 function date(value: string) {
   return new Date(value).toLocaleDateString(undefined, {
     month: "short",
@@ -187,7 +196,7 @@ export default function CatalogDiscovery({
   const router = useRouter(),
     params = useSearchParams();
   const url = params.toString();
-  const { data, error, loading, refresh } = useResource<Result>(
+  const { data, error, loading, phase, refresh } = useResource<Result>(
     `catalog?${catalogQuery(params, forYou)}`,
   );
   const selectedId = params.get("job");
@@ -208,9 +217,9 @@ export default function CatalogDiscovery({
     if (!selectedId || !data || data.jobs.some((job) => job.id === selectedId))
       return;
     let current = true;
-    api<Omit<Listing, "saved" | "personalJobId">>(`catalog/${selectedId}`)
+    api<Listing>(`catalog/${selectedId}`)
       .then((job) => {
-        if (current) setLinked({ ...job, saved: false, personalJobId: null });
+        if (current) setLinked(job);
       })
       .catch(() => {});
     return () => {
@@ -244,21 +253,29 @@ export default function CatalogDiscovery({
   const [saving, setSaving] = useState<string | null>(null),
     [notice, setNotice] = useState(""),
     [saveError, setSaveError] = useState("");
+  // The scheduler refreshes employer feeds; browsing never starts that work.
+  // A one-row check says when a newer scan finished, and the list only
+  // reloads when the person asks, so rows never reorder while they read.
+  const shownScan = data?.stats.lastFinishedAt || null;
+  const [newerScan, setNewerScan] = useState(false);
   useEffect(() => {
+    setNewerScan(false);
+    if (!shownScan) return;
     const check = () => {
       if (document.visibilityState !== "visible") return;
-      void api("catalog/refresh", "POST").catch(() => {});
+      api<{ lastFinishedAt: string | null }>("catalog/freshness")
+        .then((fresh) => {
+          if (
+            fresh.lastFinishedAt &&
+            Date.parse(fresh.lastFinishedAt) > Date.parse(shownScan)
+          )
+            setNewerScan(true);
+        })
+        .catch(() => {});
     };
-    check();
-    const background = setInterval(check, 300_000);
-    const polling = setInterval(() => {
-      if (document.visibilityState === "visible") refresh();
-    }, 60_000);
-    return () => {
-      clearInterval(background);
-      clearInterval(polling);
-    };
-  }, [refresh]);
+    const timer = setInterval(check, FRESHNESS_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [shownScan]);
   function update(values: Record<string, string>, keepPage = false) {
     const next = new URLSearchParams(url);
     if (!keepPage) next.delete("page");
@@ -274,7 +291,20 @@ export default function CatalogDiscovery({
     setSaveError("");
     setNotice("");
     try {
-      const result = await api<{ jobId: string }>(`catalog/${job.id}`, "POST");
+      // Saving is idempotent, but a lost reply is still confirmed by reading
+      // the listing back instead of replaying the save.
+      const { result } = await writeThenConfirm(
+        () => api<{ jobId: string }>(`catalog/${job.id}`, "POST"),
+        async () => {
+          const state = await api<{
+            saved: boolean;
+            personalJobId: string | null;
+          }>(`catalog/${job.id}`);
+          return state.saved && state.personalJobId
+            ? { jobId: state.personalJobId }
+            : null;
+        },
+      );
       setSavedNow((current) => ({ ...current, [job.id]: result.jobId }));
       setNotice(`Saved ${job.title} to your private shortlist.`);
       refresh();
@@ -282,7 +312,7 @@ export default function CatalogDiscovery({
       setSaveError(
         errorCode(e) === "listing_unavailable"
           ? "This listing is no longer available in the current catalogue."
-          : "Could not save this job. Please try again.",
+          : `Could not save this job. ${errorText(e)}`,
       );
     } finally {
       setSaving(null);
@@ -471,6 +501,19 @@ export default function CatalogDiscovery({
           aren’t counted as newly posted.
         </p>
       </details>
+      {newerScan && (
+        <div className="catalog-new-jobs" role="status">
+          <span>New jobs found.</span>
+          <button
+            onClick={() => {
+              setNewerScan(false);
+              refresh();
+            }}
+          >
+            Refresh
+          </button>
+        </div>
+      )}
       <div className="catalog-results-heading">
         <h2>
           {loading
@@ -497,12 +540,15 @@ export default function CatalogDiscovery({
           </select>
         </label>
       </div>
-      {error && (
-        <div role="alert" className="catalog-empty">
-          <p>Could not load discovery. Your saved jobs are still available.</p>
-          <button onClick={refresh}>Try again</button>
-        </div>
-      )}
+      <LoadState
+        phase={phase === "loading" ? "ready" : phase}
+        error={
+          error &&
+          `Could not load jobs. ${error} Your saved jobs are still available.`
+        }
+        onRetry={refresh}
+        label="jobs"
+      />
       {notice && (
         <p className="catalog-notice" role="status">
           {notice} <Link href="/saved">View shortlist</Link>
