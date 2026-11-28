@@ -7,6 +7,8 @@ import { SignOut } from "../AccountControls";
 import { usePersonalAi } from "./PersonalAiContext";
 import { useMatchAccess } from "./MatchAccess";
 import { activeSection, pageTitle, visibleNavigation } from "./navigation";
+import { SESSION_ENDED_EVENT } from "./client";
+import { signInHref } from "@/lib/safe-next";
 export default function Shell({
   children,
   hosted,
@@ -24,6 +26,13 @@ export default function Shell({
   const title = pageTitle(pathname);
   const [dark, setDark] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
+  useEffect(() => {
+    if (!hosted) return;
+    const ended = () => setSessionEnded(true);
+    window.addEventListener(SESSION_ENDED_EVENT, ended);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, ended);
+  }, [hosted]);
   useEffect(() => {
     const value = localStorage.getItem("jobcompass-theme") === "dark";
     setDark(value);
@@ -117,6 +126,20 @@ export default function Shell({
             {hosted && <SignOut />}
           </div>
         </header>
+        {sessionEnded && (
+          <div className="session-ended" role="alert">
+            <p>
+              Your session ended. What you typed on this page is still here.
+            </p>
+            <a
+              href={signInHref(
+                window.location.pathname + window.location.search,
+              )}
+            >
+              Sign in again
+            </a>
+          </div>
+        )}
         <main id="workspace-content" className="upgrade-body">
           {children}
         </main>

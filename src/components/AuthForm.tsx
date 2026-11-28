@@ -5,9 +5,12 @@ import { Compass, ArrowRight, Check, LoaderCircle } from "lucide-react";
 export default function AuthForm({
   signup = false,
   publicSignup = false,
+  next = "/discover",
 }: {
   signup?: boolean;
   publicSignup?: boolean;
+  /** A same-site path checked on the server with safeNextPath(). */
+  next?: string;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -41,7 +44,7 @@ export default function AuthForm({
         );
         return;
       }
-      window.location.assign("/discover");
+      window.location.assign(next);
     } catch {
       setError("Unable to connect. Please try again.");
     } finally {

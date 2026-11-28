@@ -1,7 +1,9 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authorize } from "@/lib/authorization";
+import { sessionOutcome } from "@/lib/session-outcome";
 import Shell from "@/components/workspace/Shell";
+import NoAccess from "@/components/NoAccess";
 import { canUsePersonalAi } from "@/lib/ai-access";
 import { PersonalAiContext } from "@/components/workspace/PersonalAiContext";
 import { canUseMatches } from "@/lib/match-access";
@@ -12,21 +14,20 @@ export default async function Layout({
 }: {
   children: React.ReactNode;
 }) {
-  let name: string | undefined;
-  let ai = false;
-  let matches = false;
+  const hosted = process.env.APP_ACCESS === "hosted";
+  let session: Awaited<ReturnType<typeof authorize>>;
+  let outcome: "ok" | "signed_out" | "forbidden" = "ok";
   try {
-    const session = await authorize(await headers(), "GET");
-    name = session?.user.name;
-    ai = canUsePersonalAi(session?.user);
-    matches = canUseMatches(session?.user);
-  } catch {
-    if (process.env.APP_ACCESS === "hosted") redirect("/sign-in");
+    session = await authorize(await headers(), "GET");
+  } catch (error) {
+    outcome = sessionOutcome(error);
   }
+  if (outcome === "signed_out") redirect("/sign-in");
+  if (outcome === "forbidden") return <NoAccess hosted={hosted} />;
   return (
-    <PersonalAiContext enabled={ai}>
-      <MatchAccess enabled={matches}>
-        <Shell hosted={process.env.APP_ACCESS === "hosted"} name={name}>
+    <PersonalAiContext enabled={canUsePersonalAi(session?.user)}>
+      <MatchAccess enabled={canUseMatches(session?.user)}>
+        <Shell hosted={hosted} name={session?.user.name}>
           {children}
         </Shell>
       </MatchAccess>

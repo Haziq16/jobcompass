@@ -10,6 +10,9 @@ import {
   visibleNavigation,
 } from "../src/components/workspace/navigation";
 import { legacyRedirect } from "../src/lib/legacy-routes";
+import { sessionOutcome } from "../src/lib/session-outcome";
+import { safeNextPath, signInHref } from "../src/lib/safe-next";
+import { AppError } from "../src/lib/contracts";
 
 test("navigation has four main places with distinct labels and icons", () => {
   const main = navigation.filter((entry) => entry.group === "main");
@@ -129,4 +132,35 @@ test("legacy redirects keep query parameters", () => {
     }),
     "/my-jobs?tab=saved",
   );
+});
+
+test("only a missing session sends people to sign in", () => {
+  assert.equal(
+    sessionOutcome(new AppError("unauthenticated", 401)),
+    "signed_out",
+  );
+  assert.equal(sessionOutcome(new AppError("forbidden", 403)), "forbidden");
+  const outage = Object.assign(new Error("connect"), { code: "P1001" });
+  assert.throws(() => sessionOutcome(outage), /connect/);
+  assert.throws(() => sessionOutcome(new TypeError("bug")), /bug/);
+});
+
+test("sign-in returns only to same-site paths", () => {
+  assert.equal(safeNextPath("/my-jobs?tab=saved"), "/my-jobs?tab=saved");
+  for (const unsafe of [
+    "https://evil.example/",
+    "//evil.example",
+    "/\\evil.example",
+    "javascript:alert(1)",
+    "/sign-in?next=/x",
+    "/ok\nbad",
+    42,
+    undefined,
+  ])
+    assert.equal(safeNextPath(unsafe), "/discover", String(unsafe));
+  assert.equal(
+    signInHref("/discover?q=nurse"),
+    "/sign-in?next=%2Fdiscover%3Fq%3Dnurse",
+  );
+  assert.equal(signInHref("//evil.example"), "/sign-in");
 });
