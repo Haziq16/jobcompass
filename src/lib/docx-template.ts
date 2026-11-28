@@ -260,6 +260,12 @@ export async function editDocx(bytes: Buffer, edits: ParagraphEdit[]) {
       node.setAttribute("xml:space", "preserve");
     });
   }
-  zip.file("word/document.xml", new XMLSerializer().serializeToString(doc));
+  // Keep the original entry date so the same draft always renders to the same
+  // bytes. Saving a prepared CV dedupes by hash, so a fresh timestamp would
+  // create a duplicate CV whenever two renders straddle a second.
+  const original = zip.file("word/document.xml")!.date;
+  zip.file("word/document.xml", new XMLSerializer().serializeToString(doc), {
+    date: original,
+  });
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
