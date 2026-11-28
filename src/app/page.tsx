@@ -10,5 +10,5 @@ export default async function Page() {
       redirect("/sign-in");
     }
   }
-  redirect("/jobs");
+  redirect("/discover");
 }
