@@ -18,6 +18,7 @@ import { api, useResource } from "./client";
 import JobSearchForm from "./JobSearchForm";
 import DirectDiscovery from "./DirectDiscovery";
 import { usePersonalAi } from "./PersonalAiContext";
+import { catalogQuery } from "./navigation";
 
 type Listing = {
   id: string;
@@ -178,15 +179,69 @@ function CatalogDetail({
     </dialog>
   );
 }
-export default function CatalogDiscovery() {
+export default function CatalogDiscovery({
+  forYou = false,
+}: {
+  forYou?: boolean;
+}) {
   const router = useRouter(),
     params = useSearchParams();
   const url = params.toString();
   const { data, error, loading, refresh } = useResource<Result>(
-    `catalog?${url}`,
+    `catalog?${catalogQuery(params, forYou)}`,
   );
-  const [selected, setSelected] = useState<Listing | null>(null),
-    [saving, setSaving] = useState<string | null>(null),
+  const selectedId = params.get("job");
+  const openedHere = useRef(false);
+  // A direct link can name a job that is not on the current results page.
+  const [linked, setLinked] = useState<Listing | null>(null);
+  // Saves confirmed in this visit, shown before the list reloads.
+  const [savedNow, setSavedNow] = useState<Record<string, string>>({});
+  const listed = selectedId
+    ? data?.jobs.find((job) => job.id === selectedId) ||
+      (linked?.id === selectedId ? linked : null)
+    : null;
+  const selected =
+    listed && savedNow[listed.id]
+      ? { ...listed, saved: true, personalJobId: savedNow[listed.id] }
+      : listed;
+  useEffect(() => {
+    if (!selectedId || !data || data.jobs.some((job) => job.id === selectedId))
+      return;
+    let current = true;
+    api<Omit<Listing, "saved" | "personalJobId">>(`catalog/${selectedId}`)
+      .then((job) => {
+        if (current) setLinked({ ...job, saved: false, personalJobId: null });
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [selectedId, data]);
+  useEffect(() => {
+    if (!selectedId) openedHere.current = false;
+  }, [selectedId]);
+  function openJob(job: Listing) {
+    setSaveError("");
+    const next = new URLSearchParams(url);
+    next.set("job", job.id);
+    openedHere.current = true;
+    router.push(`/discover?${next.toString()}`, { scroll: false });
+  }
+  function closeJob() {
+    // Opening pushed a history entry, so going back restores the list exactly.
+    if (openedHere.current) {
+      openedHere.current = false;
+      router.back();
+      return;
+    }
+    const next = new URLSearchParams(url);
+    next.delete("job");
+    const query = next.toString();
+    router.replace(query ? `/discover?${query}` : "/discover", {
+      scroll: false,
+    });
+  }
+  const [saving, setSaving] = useState<string | null>(null),
     [notice, setNotice] = useState(""),
     [saveError, setSaveError] = useState("");
   useEffect(() => {
@@ -207,11 +262,12 @@ export default function CatalogDiscovery() {
   function update(values: Record<string, string>, keepPage = false) {
     const next = new URLSearchParams(url);
     if (!keepPage) next.delete("page");
+    next.delete("job");
     for (const [key, value] of Object.entries(values)) {
       if (value) next.set(key, value);
       else next.delete(key);
     }
-    router.replace(`/discover?${next.toString()}`, { scroll: false });
+    router.push(`/discover?${next.toString()}`, { scroll: false });
   }
   async function save(job: Listing) {
     setSaving(job.id);
@@ -219,11 +275,7 @@ export default function CatalogDiscovery() {
     setNotice("");
     try {
       const result = await api<{ jobId: string }>(`catalog/${job.id}`, "POST");
-      setSelected((current) =>
-        current?.id === job.id
-          ? { ...current, saved: true, personalJobId: result.jobId }
-          : current,
-      );
+      setSavedNow((current) => ({ ...current, [job.id]: result.jobId }));
       setNotice(`Saved ${job.title} to your private shortlist.`);
       refresh();
     } catch (e) {
@@ -236,6 +288,7 @@ export default function CatalogDiscovery() {
       setSaving(null);
     }
   }
+  const clearHref = forYou ? "/discover?view=for-you" : "/discover";
   const activeFilters = Boolean(
     params.get("q") ||
     params.get("location") ||
@@ -302,32 +355,14 @@ export default function CatalogDiscovery() {
         onSearch={(q, location) => update({ q, location })}
       />
       <div className="catalog-personalization">
-        <div
-          className="catalog-mode-tabs"
-          role="group"
-          aria-label="Discovery mode"
-        >
-          <button
-            aria-pressed={params.get("forYou") === "true"}
-            onClick={() => update({ forYou: "true", sort: "match" })}
-          >
-            For you
-          </button>
-          <button
-            aria-pressed={params.get("forYou") !== "true"}
-            onClick={() => update({ forYou: "", sort: "latest" })}
-          >
-            All opportunities
-          </button>
-        </div>
         <div>
           <strong>
-            {params.get("forYou") === "true"
+            {forYou
               ? "Your CV. Your preferences. Better matches."
               : "Search roles, skills and companies"}
           </strong>
           <p>
-            {params.get("forYou") === "true"
+            {forYou
               ? data?.personalization.hasSignals
                 ? "Ranked across every matching employer listing using your saved CV and target roles. Location and recency help break ties."
                 : "Add a CV or target roles to your profile to personalize this feed."
@@ -336,7 +371,7 @@ export default function CatalogDiscovery() {
         </div>
         <Link href="/profile">Edit my job preferences ↗</Link>
       </div>
-      {params.get("forYou") === "true" && data?.personalization.hasSignals && (
+      {forYou && data?.personalization.hasSignals && (
         <div
           className="catalog-signal-chips"
           aria-label="Your matching signals"
@@ -419,7 +454,7 @@ export default function CatalogDiscovery() {
           {activeFilters && (
             <button
               className="catalog-clear"
-              onClick={() => router.replace("/discover?view=list", { scroll: false })}
+              onClick={() => router.replace(clearHref, { scroll: false })}
             >
               Clear filters
             </button>
@@ -448,11 +483,12 @@ export default function CatalogDiscovery() {
           <span>Sort by</span>
           <select
             value={
-              params.get("sort") || (params.get("q") ? "relevance" : "latest")
+              params.get("sort") ||
+              (forYou ? "match" : params.get("q") ? "relevance" : "latest")
             }
             onChange={(e) => update({ sort: e.target.value })}
           >
-            <option value="match" disabled={params.get("forYou") !== "true"}>
+            <option value="match" disabled={!forYou}>
               Best match for me
             </option>
             <option value="relevance">Search relevance</option>
@@ -508,14 +544,7 @@ export default function CatalogDiscovery() {
                   </button>
                 </div>
                 <h3>
-                  <button
-                    onClick={() => {
-                      setSelected(job);
-                      setSaveError("");
-                    }}
-                  >
-                    {job.title}
-                  </button>
+                  <button onClick={() => openJob(job)}>{job.title}</button>
                 </h3>
                 <p className="catalog-location">
                   <MapPin size={15} />
@@ -529,7 +558,7 @@ export default function CatalogDiscovery() {
                   <p className="catalog-salary">{job.salaryText}</p>
                 )}
                 <div className="catalog-card-bottom">
-                  {params.get("forYou") === "true" && job.recommendation && (
+                  {forYou && job.recommendation && (
                     <details className="catalog-match-details">
                       <summary>{job.recommendation.label}</summary>
                       <ul>
@@ -551,7 +580,7 @@ export default function CatalogDiscovery() {
                     </details>
                   )}
                   <small>{freshness(job)}</small>
-                  <button onClick={() => setSelected(job)}>
+                  <button onClick={() => openJob(job)}>
                     View job <ArrowUpRight size={15} />
                   </button>
                 </div>
@@ -572,7 +601,9 @@ export default function CatalogDiscovery() {
               : "New employer feeds are being checked. Reload the results shortly."}
           </p>
           {activeFilters && (
-            <button onClick={() => router.replace("/discover?view=list")}>
+            <button
+              onClick={() => router.replace(clearHref, { scroll: false })}
+            >
               Clear filters
             </button>
           )}
@@ -607,7 +638,7 @@ export default function CatalogDiscovery() {
         <CatalogDetail
           key={selected.id}
           job={selected}
-          onClose={() => setSelected(null)}
+          onClose={closeJob}
           onSave={save}
           saving={saving === selected.id}
           error={saveError}

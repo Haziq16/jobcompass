@@ -100,6 +100,26 @@
   min-width: 20px;
   text-align: center;
 }
+.job-workspace-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: -12px 0 20px;
+  color: var(--release-muted);
+  font-size: 13px;
+}
+.job-workspace-more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--release-ink);
+}
+@media (max-width: 720px) {
+  .job-workspace-more a {
+    min-height: 44px;
+  }
+}
 .job-workspace-search {
   max-width: 640px;
   margin-bottom: 20px;

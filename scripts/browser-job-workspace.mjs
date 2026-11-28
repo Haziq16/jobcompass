@@ -251,7 +251,7 @@ try {
   });
   assert.equal(connection.status(), 200);
   await page.goto(origin + "/my-jobs");
-  await page.getByRole("heading", { name: "My jobs", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "My Jobs", exact: true }).waitFor();
   await page.locator(".job-workspace-row").first().waitFor();
   assert.equal(await page.locator(".job-workspace-row").count(), 30);
   check("Matching jobs use the real paginated catalogue and preferences");

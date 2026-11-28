@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { api, useResource } from "./client";
+import { useMatchAccess } from "./MatchAccess";
 import MatchPreferences from "./MatchPreferences";
 import type { MatchSettings } from "./match-types";
 import type { jobWorkspace } from "@/lib/job-workspace";
@@ -21,7 +22,7 @@ import VerdictPanel, { VerdictBadge, VerdictEmpty } from "./VerdictPanel";
 type Data = Awaited<ReturnType<typeof jobWorkspace>>;
 const tabs = [
   ["matching", "Matching jobs"],
-  ["queued", "Queue"],
+  ["queued", "To apply"],
   ["applied", "Applied"],
   ["interviews", "Interviews"],
   ["offers", "Offers"],
@@ -31,7 +32,10 @@ const tabs = [
 export default function JobWorkspace() {
   const router = useRouter(),
     params = useSearchParams();
+  const matches = useMatchAccess();
   const tab = params.get("tab") || "matching";
+  // `?job=` is the shared selected-job parameter; `?selected=` is the older name.
+  const selectedId = params.get("job") || params.get("selected");
   const verdictFilter = params.get("verdict") || "";
   const verdictSort = params.get("sort") === "verdict";
   const query = new URLSearchParams({
@@ -51,10 +55,10 @@ export default function JobWorkspace() {
   const request = useRef<{ key: string; id: string } | null>(null);
   const data = resource.data;
   const selected =
-    data?.rows.find((row) => row.id === params.get("selected")) ||
-    data?.rows[0];
+    data?.rows.find((row) => row.id === selectedId) || data?.rows[0];
   function navigate(values: Record<string, string | null>) {
     const next = new URLSearchParams(params.toString());
+    next.delete("selected");
     for (const [key, value] of Object.entries(values))
       if (value === null) next.delete(key);
       else next.set(key, value);
@@ -109,7 +113,7 @@ export default function JobWorkspace() {
     <div className="job-workspace">
       <header className="job-workspace-heading">
         <div>
-          <h1>My jobs</h1>
+          <h1>My Jobs</h1>
           <p>
             Your matches, application documents and next steps in one place.
           </p>
@@ -142,11 +146,20 @@ export default function JobWorkspace() {
           </Link>
         ))}
       </nav>
+      <nav className="job-workspace-more" aria-label="More in My Jobs">
+        <span>Also in My Jobs:</span>
+        {matches && (
+          <Link href="/queue">Priorities and Applied confirmation</Link>
+        )}
+        <Link href="/saved">Saved (job library)</Link>
+        <Link href="/applications">Application tracker</Link>
+        <Link href="/jobs">All jobs</Link>
+      </nav>
       <form
         className="job-workspace-search"
         onSubmit={(e) => {
           e.preventDefault();
-          navigate({ q: search, page: "1", selected: null });
+          navigate({ q: search, page: "1", job: null });
         }}
       >
         <label htmlFor="my-jobs-query">Search matching jobs</label>
@@ -177,7 +190,7 @@ export default function JobWorkspace() {
               navigate({
                 verdict: e.target.value || null,
                 page: "1",
-                selected: null,
+                job: null,
               })
             }
           >
@@ -197,7 +210,7 @@ export default function JobWorkspace() {
               navigate({
                 sort: e.target.value || null,
                 page: "1",
-                selected: null,
+                job: null,
               })
             }
           >
@@ -273,7 +286,7 @@ export default function JobWorkspace() {
                     key={row.id}
                     className="job-workspace-row"
                     aria-pressed={selected?.id === row.id}
-                    onClick={() => navigate({ selected: row.id })}
+                    onClick={() => navigate({ job: row.id })}
                   >
                     <span className="job-workspace-employer">
                       {row.employer}
@@ -419,7 +432,7 @@ export default function JobWorkspace() {
             <button
               disabled={data.page === 1 || resource.loading}
               onClick={() =>
-                navigate({ page: String(data.page - 1), selected: null })
+                navigate({ page: String(data.page - 1), job: null })
               }
             >
               <ArrowLeft size={16} /> Previous
@@ -430,7 +443,7 @@ export default function JobWorkspace() {
                 data.page * data.pageSize >= data.total || resource.loading
               }
               onClick={() =>
-                navigate({ page: String(data.page + 1), selected: null })
+                navigate({ page: String(data.page + 1), job: null })
               }
             >
               Next <ArrowRight size={16} />
