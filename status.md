@@ -1,0 +1,97 @@
+# JobCompass session log
+
+Use this append-only log with [phase.md](phase.md). Read the latest entry when starting a session. Append an entry at the end of every session, including sessions that stop partway through a phase. For completed phases, update the status in the roadmap and link the verification evidence from this log.
+
+## 2026-11-28 — Roadmap and baseline
+
+**Phase state:** Planning complete. Phase 1 is ready. Phases 1–8 have implementation work remaining.
+
+**Repository:** `Haziq16/jobcompass`, local checkout `C:\Users\hp\Desktop\job`, `main` at `e80a1983f35dec9a93c66a198b2cb83b5546e92f`. GitHub reported the same commit at the head of `main` when checked.
+
+### Work completed
+
+- Reviewed the current JobCompass product, design, release, discovery, architecture, matching, AI, and application-workflow documentation. Used the November release changes to resolve historical notes about automatic submission. The current workflow requires the user to submit on the employer site and explicitly record submission.
+- Traced the workspace navigation, discovery entry points, shared request handling, catalogue and matching queries, saved and tracked records, and review/preparation surfaces to their implementation files.
+- Used the hosted JobCompass owner workspace for a desktop walkthrough of Discover Swipe, Discover List, My Jobs and the My Jobs Queue. Swipe and the first My Jobs visit showed sustained loading while sampled. List returned jobs and displayed two prominently placed job totals for different scopes. Queue later showed rows and pagination, and a later Matching jobs visit showed pagination. The walkthrough used navigation and reads.
+- Wrote eight numbered phases with dependencies, implementation entry points, acceptance criteria and a release gate. Selected Discover List as the proposed default and My Jobs as the proposed home for saved jobs, jobs to apply to and tracking. The draft performance budgets are targets to validate against Phase 1 measurements.
+
+### Verification and carryover
+
+- Reviewed the roadmap against the current source and hosted behavior. The hosted check sampled one signed-in desktop session. Exact request timings and a terminal API failure remain unverified. No application test suite, mobile flow, provider generation, private document change or employer submission was performed. The Impeccable context loader was unavailable, so the review used the committed product and design files directly.
+- Start Phase 1 by running the existing isolated fixtures, recording timed cold/warm reads and error cases, and adding focused request handling and diagnostics. Prioritize `/api/catalog`, `/api/matches/deck` and `/api/job-workspace`, then apply the common recovery behavior to other core routes. Keep the chosen fixture setup and observations in the next entry.
+
+## 2026-11-28 — Planning — Roadmap verified against source
+
+- State: Planning complete. Phase 1 is ready to start, and no implementation has started.
+- Revision: `main` at `e80a198`. The working tree is clean apart from the untracked `phase.md` and `status.md`.
+- Work: Re-checked the roadmap against `client.ts`, `http.ts`, `account-request.ts`, `(workspace)/layout.tsx`, `app/page.tsx`, `Shell.tsx`, `DiscoveryHome.tsx`, `catalog.ts`, `job-workspace.ts`, `db.ts` and `vercel.json`. Added the verified findings to Phases 1, 2 and 4 of `phase.md`: the client parses JSON before checking the status, every unknown error is reported as a 503 database error, serverless connection pooling and the database region are unconfirmed, `useResource` shows stale data across keys, the root and brand link go to `/jobs`, the sidebar has ten entries with repeated icons, `/discover` defaults to Swipe, and the catalogue read path includes an exact count, board metadata, description payloads and deep `OFFSET`.
+- Verification: Source reading only. No tests, builds or hosted requests were run. Secret `.env*` files were not read.
+- Carryover: Start Phase 1 by checking the hosted database connection settings (pooling, connection limit and region) without exposing the URL. Then fix response handling in `client.ts` and `http.ts`, and build the timed fixture baseline.
+
+## 2026-11-28 — Planning — Usability root causes and task-level roadmap
+
+- State: Planning complete. Phase 1 is ready, and no implementation has started.
+- Revision: `main` at `e80a198`. The working tree is clean apart from the untracked `phase.md` and `status.md`. No branch was created.
+- Work: Re-read `README.md`, `PRODUCT.md`, `DESIGN.md`, `AGENTS.md`, `CHANGELOG.md`, `docs/architecture.md`, `docs/discovery.md` and `docs/job-workspace-upgrade.md`. Rewrote `phase.md` around the owner's reported problems (API failures, endless loading, navigation, hard-to-read results). Kept the 8 phase numbers and every earlier acceptance criterion, and turned each phase into numbered checkbox tasks with file entry points. Added a problem → cause → phase table, a Phase 2 route map and per-phase rules. New verified findings added to Phase 1:
+  - The shared client message map covers 3 of 108 `AppError` codes. Other codes reach the user raw. Six components keep their own separate maps.
+  - `CatalogDiscovery.tsx` and `MatchWorkspace.tsx` POST `catalog/refresh` on mount and every 5 min. When the shared lease is free, this runs `refreshCatalog()` via `after()` (route `maxDuration` 240 s, transactions up to 90 s) on the same database as user reads.
+  - `CatalogDiscovery.tsx` re-fetches the full catalogue page, including its exact count, every 60 s while visible.
+  - `db-errors.ts` identifies the database as Neon. Possible scale-to-zero cold starts and region distance from Vercel `sin1` are listed as checks (task 1.6), not conclusions.
+  - `authorize()` throws only `forbidden`/`unauthenticated` itself, but the layout and root page redirect to sign-in on any thrown error, including a session-read failure.
+  - Verdict filter/sort loops pages although `AiReview.verdictDecision`/`verdictScore` are stored columns (added in Phase 4.3).
+- Verification: Source reading only (`client.ts`, `http.ts`, `db.ts`, `db-errors.ts`, `authorization.ts`, `account-request.ts`, `layout.tsx`, `app/page.tsx`, `Shell.tsx`, `DiscoveryHome.tsx`, `JobWorkspace.tsx`, `CatalogDiscovery.tsx`, `catalog/refresh/route.ts`, plus greps of `catalog.ts`, `matches.ts` and `job-workspace.ts`). No tests, builds or hosted requests were run. `.env*` and `.owner-login.txt` were not read.
+- Carryover: Start Phase 1 on branch `phase-1-recoverable-requests`, with tasks 1.1 → 1.5 first (client response handling, error catalogue, server error codes, outage vs sign-in, removing the browse-triggered refresh and the 60 s re-fetch). Task 1.6 needs the owner to report the Neon region, pooled host and scale-to-zero setting, without sharing the URL.
+
+## 2026-11-28 — Planning — Navigation moved to Phase 1
+
+- State: Planning. Phase 1 (navigation) and Phase 2 (failures and loading) are both ready, and no implementation has started.
+- Revision: `main` at `e80a198`. Only the untracked `phase.md` and `status.md` changed.
+- Work: The owner asked for navigation first. Swapped the two phases: Phase 1 is now "Simple navigation: 4 main places" (tasks 1.1–1.6), and Phase 2 is "Stop failures and endless loading" (tasks 2.1–2.9). Updated the problem table, the phase index dependencies (both new phases are independent), the route-map "When" column and the cross-references in Phases 4, 6, 7 and 8. Phases 3–8 kept their numbers. In earlier entries, "Phase 1", tasks "1.1–1.5" and "1.6" now mean Phase 2 and tasks 2.1–2.5 and 2.6.
+- Verification: Diffed phase references before and after the swap. Docs only; no code, tests or builds.
+- Carryover: Start Phase 1 on branch `phase-1-navigation`. Once navigation lands, Discover List becomes the landing page, but it still fires the background refresh and the 60 s re-fetch until task 2.5 is done. Ask the owner whether to pull 2.5 into the Phase 1 session.
+
+## 2026-11-28 — Planning — Search features phase and startup track added
+
+- State: Planning. Phases 1 and 2 are ready, and no implementation has started.
+- Revision: `main` at `e80a198`. Changed: untracked `phase.md`, `status.md`, and new `docs/startup-discovery-brief.md`.
+- Work:
+  - Reviewed screen 1 (sidebar + Discover) and a Discover search mockup with the owner in chat (inline visuals only). A Design canvas made earlier this session was set aside at the owner's request; it is private and still exists.
+  - The owner asked for every proposed search filter and behaviour plus "what other job sites have". Added **Phase 4 — Search features and filters**: derived job fields, filter API, counts, filter bar, related titles, excluded words, type-ahead, saved searches. Out of scope: company size, industry, ratings, distance; the feeds lack them.
+  - Renumbered the old Phases 4–8 to 5–9 (speed, My Jobs, preparation/AI, mobile/a11y, release). Updated cross-references, the problem table and the index. The speed phase now benchmarks the new filters.
+  - Added the owner's startup discovery brief as `docs/startup-discovery-brief.md` (kept as written). Planned it as **Phases 10–13**: shared company database and sources → matching and screen → contacts, drafts and tracking → approved email sending (blocked).
+  - Recorded six owner decisions (S1–S6): shared AI key/budget, database storage, background processing, opening signup to everyone, contact data source, email provider.
+- Verification: Checked reuse points in source and schema: `CatalogBoard` (~3k employers), `MatchPreferences` fields (seniority, remote, salary, work authorisation, sponsorship exclusion, relocation, excluded companies), confirmed `CandidateProfile` facts, personal-key AI providers, unsafe-URL guard, cron `13,43 * * * *` + `CatalogSync` lease. No email integration and no job queue exist. Docs only; no code, tests or builds.
+- Carryover: Next is still screen-by-screen review, then "start working phase no 1". Startup phases need answers to S1–S4 before Phase 10/11 can fully finish. Phase 10 parts that need no decision (schema, provider interface, catalogue seed, manual URL submission, deterministic extraction) can start once Phases 2, 4 and 5 are done.
+
+## 2026-11-28 — Planning — Autopilot mode added
+
+- State: Planning. Phases 1 and 2 are ready, and no implementation has started.
+- Revision: `main` at `e80a198`. Only the untracked planning files changed.
+- Work: The owner wants to give Claude Code in VS Code one prompt and let it run until finished or paused. Added an "Autopilot" section to `phase.md`: the prompt, phase selection, stacked phase branches with per-task commits, checks per task, continuing without asking, blocked handling, stop rules (decisions, push/merge/deploy, production, payments, account connections, email, 3 failed attempts, data-loss risk), and `status.md` as the only memory. Also researched UI/UX templates for a possible redesign. Not chosen yet; if the owner picks one, add a design-foundation step before Phase 1 so screens aren't built twice.
+- Verification: Docs only.
+- Carryover: Waiting on the owner's template choice. Then run autopilot from Phase 1.
+
+## 2026-11-28 — Planning — Public front page phase and Claude Code prompt
+
+- State: Planning. Phases 1 and 2 are ready, and no implementation has started.
+- Revision: `main` at `e80a198`. Changed: untracked `phase.md`, `status.md`, `docs/startup-discovery-brief.md`, and new `docs/design/front-page-preview.html` with `front-page-desktop.png` / `front-page-mobile.png`.
+- Work:
+  - The owner approved the front-page concept and asked to add it. Built with the MotionSites skill from its free "Wild Pil" design: JOB | COMPASS wordmark, a compass needle that draws, swings, settles north and opens into a video window, honest copy, four sections. Delivered as a standalone preview, without touching app code.
+  - Added **Phase 10 — Public front page** and moved the startup track to **Phases 11–14** (cross-references, index and brief header updated).
+  - New decision F1: the preview hot-links a MotionSites stock clip; before release, use owner footage or a confirmed production licence served from our own hosting.
+  - Autopilot now commits the untracked planning files first on the first phase branch.
+  - Re-wrote the "Autopilot mode added" entry above: an earlier save raced and dropped it from the device copy.
+- Verification: Preview checked in headless Chrome at 1440×900 and 390×844: no horizontal overflow, Inter loaded, needle rotation sampled (−22° → +14° → 0°, open by ~2.7 s), N marker centred over the window. The video couldn't load in the sandbox (network blocked), so the gradient fallback showed instead.
+- Carryover: The owner runs autopilot from Claude Code in VS Code. Template choice (shadcn/ui, Untitled UI…) is still open; until chosen, the app follows `DESIGN.md`. Before running tests, `.env` must point at the local database (`npm run db:start`), never the hosted one.
+
+## Entry format for later sessions
+
+```markdown
+## YYYY-MM-DD — Phase X — Short session title
+
+- State: In progress, blocked, or complete
+- Revision: Checkout, branch and commit or working-tree state
+- Work: Changes made, important choices and files or routes affected
+- Verification: Commands, environment, results and links to evidence
+- Carryover: Remaining acceptance criteria, blockers and next concrete step
+```
