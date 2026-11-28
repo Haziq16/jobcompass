@@ -119,12 +119,13 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | `/application-profile` | stays; nav entry moves under Profile | Phase 1 |
 | `/review`, `/prepare`, `/apply/[catalogId]` | stay; opened from the selected job (Phase 7) | — |
 
-- [ ] **1.1** Move the navigation list into one config used by the sidebar, the mobile menu and page titles. Labels must match everywhere. Each entry gets a distinct icon. Visibility comes from the server-side feature access already passed via `PersonalAiContext` / `MatchAccess`.
-- [ ] **1.2** Point `app/page.tsx` and the brand link (`Shell.tsx:64`) at `/discover`.
-- [ ] **1.3** `DiscoveryHome.tsx`: List is the default for everyone. Add a view switch (All jobs · For you · Swipe) using `?view=`. Keep `?view=list` working.
-- [ ] **1.4** Add redirects for `/queue` and the other moved entries, keeping query params. Keep the legacy pages that still have unique actions until Phase 6.
-- [ ] **1.5** URL holds state where useful: Discover query, filters, page, view, selected job (`?job=`); My Jobs tab, filters, page, selected job. Back from a job restores the list, scroll position and focus.
-- [ ] **1.6** Profile becomes a section page with sub-navigation to Application profile and Answer memory.
+- [x] **1.1** Move the navigation list into one config used by the sidebar, the mobile menu and page titles. Labels must match everywhere. Each entry gets a distinct icon. Visibility comes from the server-side feature access already passed via `PersonalAiContext` / `MatchAccess`.
+- [x] **1.2** Point `app/page.tsx` and the brand link (`Shell.tsx:64`) at `/discover`.
+- [x] **1.3** `DiscoveryHome.tsx`: List is the default for everyone. Add a view switch (All jobs · For you · Swipe) using `?view=`. Keep `?view=list` working.
+- [x] **1.4** Add redirects for `/queue` and the other moved entries, keeping query params. Keep the legacy pages that still have unique actions until Phase 6.
+  - Done: `/` → `/discover`; `/discover?view=list` → `/discover` (other params kept); `?forYou=true` opens For you. `/queue` is **not** redirected yet: it is the only place with queue priority, "Removed" and the Applied confirmation for queued roles. It left the sidebar, is titled "My Jobs / To apply", and is linked from My Jobs ("Priorities and Applied confirmation"). Redirect it in 6.7 with `/saved`, `/jobs` and `/applications`.
+- [x] **1.5** URL holds state where useful: Discover query, filters, page, view, selected job (`?job=`); My Jobs tab, filters, page, selected job. Back from a job restores the list, scroll position and focus.
+- [x] **1.6** Profile becomes a section page with sub-navigation to Application profile and Answer memory.
 
 **Done when** owner and regular-account fixtures reach search, saved jobs, applications and profile from the shell in ≤ 2 clicks. Back/Forward and direct links restore state. Accounts without previews still have the full core journey. Every legacy URL opens its equivalent view.
 

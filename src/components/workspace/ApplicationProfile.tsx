@@ -7,6 +7,7 @@ import { useResource } from "./client";
 import type { CandidateResult } from "@/lib/application-memory";
 import CandidateEditor from "./CandidateEditor";
 import AnswerMemory from "./AnswerMemory";
+import ProfileSectionNav from "./ProfileSectionNav";
 export default function ApplicationProfile() {
   const enabled = useMatchAccess();
   return enabled ? (
@@ -34,6 +35,7 @@ function Profile() {
   }
   return (
     <div className="candidate-workspace">
+      <ProfileSectionNav />
       <header className="candidate-page-header">
         <div>
           <p className="candidate-eyebrow">Your application information</p>
@@ -52,21 +54,22 @@ function Profile() {
           <Link href="/queue">Back to application queue</Link>
         </div>
       </header>
-      <nav className="candidate-tabs" aria-label="Application profile sections">
-        {[
-          ["profile", "Your information"],
-          ["answers", "Answer library"],
-          ["inbox", "Answers needed"],
-        ].map(([key, label]) => (
-          <Link
-            key={key}
-            href={href(key)}
-            aria-current={view === key ? "page" : undefined}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+      {view !== "profile" && (
+        <nav className="candidate-tabs" aria-label="Answer memory sections">
+          {[
+            ["answers", "Answer library"],
+            ["inbox", "Answers needed"],
+          ].map(([key, label]) => (
+            <Link
+              key={key}
+              href={href(key)}
+              aria-current={view === key ? "page" : undefined}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
       <p className="candidate-help">
         Private owner preview. Only confirmed facts and reviewed answers can be
         reused. JobCompass never submits an application for you.
@@ -128,7 +131,7 @@ function Profile() {
             onNotice={setNotice}
           />
         ) : (
-          <p role="status">Loading your private profile�</p>
+          <p role="status">Loading your private profile…</p>
         )
       ) : (
         <AnswerMemory
