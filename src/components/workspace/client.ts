@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/lib/error-messages";
 
+/** Fired on window when any API call finds the session has ended. */
+export const SESSION_ENDED_EVENT = "jobcompass:session-ended";
+
 /** Deadlines for one request. AI generation routes have their own 300 s budget. */
 export const READ_TIMEOUT_MS = 15_000;
 export const WRITE_TIMEOUT_MS = 30_000;
@@ -107,27 +110,40 @@ export type ApiOptions = {
   timeoutMs?: number;
   /** Lets the caller cancel, for example when the screen changes. */
   signal?: AbortSignal;
+  /** Reads retry once after offline/503/504 unless this is false. */
+  retry?: boolean;
 };
 
 /** Uploads get more time than a JSON write; parsing a large CV can be slow. */
 export const UPLOAD_TIMEOUT_MS = 120_000;
 
-export function api<T>(
+export async function api<T>(
   path: string,
   method = "GET",
   data?: unknown,
   options: ApiOptions = {},
 ): Promise<T> {
-  return send<T>(
-    path,
-    {
-      method,
-      headers: data ? { "Content-Type": "application/json" } : undefined,
-      body: data ? JSON.stringify(data) : undefined,
-    },
-    options.timeoutMs ?? requestTimeout(path, method),
-    options.signal,
-  );
+  const attempt = () =>
+    send<T>(
+      path,
+      {
+        method,
+        headers: data ? { "Content-Type": "application/json" } : undefined,
+        body: data ? JSON.stringify(data) : undefined,
+      },
+      options.timeoutMs ?? requestTimeout(path, method),
+      options.signal,
+    );
+  // Reads get one automatic retry after a brief outage. Writes are never
+  // replayed here: see writeThenConfirm().
+  if (method !== "GET" || options.retry === false) return attempt();
+  try {
+    return await attempt();
+  } catch (error) {
+    if (!isRetryableRead(error)) throw error;
+    await wait(retryDelayMs(error as ApiError), options.signal);
+    return attempt();
+  }
 }
 
 /** Sends a multipart upload with the same error handling as `api()`. */
@@ -197,6 +213,8 @@ async function send<T>(
       typeof result?.error === "string"
         ? result.error
         : statusClass(response.status);
+    if (code === "unauthenticated" && typeof window !== "undefined")
+      window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
     throw new ApiError(code, response.status, {
       retryAfter,
       requestId:
@@ -210,29 +228,156 @@ async function send<T>(
   return body as T;
 }
 
-export function useResource<T>(path: string) {
-  const [data, setData] = useState<T | null>(null),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(true),
-    [version, setVersion] = useState(0);
+/** Errors after which a write may or may not have reached the server. */
+const uncertainCodes = new Set([
+  "offline",
+  "request_timeout",
+  "gateway_timeout",
+  "server_unreachable",
+]);
+export function isUncertain(error: unknown) {
+  return error instanceof ApiError && uncertainCodes.has(error.code);
+}
+
+/** Read failures worth one automatic retry: offline, 503 and 504. */
+export function isRetryableRead(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    (error.code === "offline" || error.status === 503 || error.status === 504)
+  );
+}
+
+/** Wait before the single automatic read retry, honouring Retry-After (capped). */
+export function retryDelayMs(error: ApiError) {
+  if (error.retryAfter !== null) return Math.min(error.retryAfter, 10) * 1000;
+  return 1000;
+}
+
+function wait(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted)
+      return reject(new DOMException("Aborted", "AbortError"));
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(new DOMException("Aborted", "AbortError"));
+      },
+      { once: true },
+    );
+  });
+}
+
+/**
+ * A write whose reply may be lost. It is never replayed blindly: after an
+ * uncertain failure, `confirm` re-reads the record. A non-null answer means the
+ * write took effect; otherwise the original error is thrown so the person can
+ * decide to retry.
+ */
+export async function writeThenConfirm<T, C>(
+  write: () => Promise<T>,
+  confirm: () => Promise<C | null>,
+): Promise<{ result: T; confirmed: false } | { result: C; confirmed: true }> {
+  try {
+    return { result: await write(), confirmed: false };
+  } catch (error) {
+    if (!isUncertain(error)) throw error;
+    let checked: C | null = null;
+    try {
+      checked = await confirm();
+    } catch {
+      throw error;
+    }
+    if (checked === null) throw error;
+    return { result: checked, confirmed: true };
+  }
+}
+
+export type ResourcePhase =
+  "loading" | "slow" | "refreshing" | "ready" | "empty" | "error";
+
+/** After this long a first load says "Still loading…" and offers Retry. */
+export const SLOW_AFTER_MS = 8_000;
+
+type ResourceState<T> = {
+  /** The path the data and error belong to. */
+  key: string;
+  data: T | null;
+  error: string;
+  errorCode: string;
+  loading: boolean;
+};
+
+/**
+ * Loads `path` and keeps it current. When the path changes, the old request
+ * is aborted and its rows are never shown as the new result. `refresh()` keeps
+ * the rows on screen while it reloads.
+ */
+export function useResource<T>(
+  path: string,
+  options: { isEmpty?: (data: T) => boolean } = {},
+) {
+  const [state, setState] = useState<ResourceState<T>>({
+    key: path,
+    data: null,
+    error: "",
+    errorCode: "",
+    loading: true,
+  });
+  const [version, setVersion] = useState(0);
+  const [slow, setSlow] = useState(false);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   useEffect(() => {
-    let current = true;
-    setLoading(true);
-    setError("");
-    api<T>(path)
-      .then((d) => {
-        if (current) setData(d);
-      })
+    const controller = new AbortController();
+    setSlow(false);
+    setState((current) =>
+      current.key === path
+        ? { ...current, loading: true, error: "", errorCode: "" }
+        : { key: path, data: null, error: "", errorCode: "", loading: true },
+    );
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    api<T>(path, "GET", undefined, { signal: controller.signal })
+      .then((data) =>
+        setState({ key: path, data, error: "", errorCode: "", loading: false }),
+      )
       .catch((e) => {
-        if (current) setError(errorText(e));
+        if (controller.signal.aborted) return;
+        setState((current) => ({
+          ...current,
+          key: path,
+          error: errorText(e),
+          errorCode: errorCode(e),
+          loading: false,
+        }));
       })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
+      .finally(() => clearTimeout(timer));
     return () => {
-      current = false;
+      clearTimeout(timer);
+      controller.abort();
     };
   }, [path, version]);
-  return { data, error, loading, refresh };
+  const current = state.key === path;
+  const data = current ? state.data : null;
+  const error = current ? state.error : "";
+  const loading = !current || state.loading;
+  const phase: ResourcePhase = loading
+    ? data
+      ? "refreshing"
+      : slow
+        ? "slow"
+        : "loading"
+    : error
+      ? "error"
+      : data !== null && options.isEmpty?.(data)
+        ? "empty"
+        : "ready";
+  return {
+    data,
+    error,
+    errorCode: current ? state.errorCode : "",
+    loading,
+    phase,
+    refresh,
+  };
 }

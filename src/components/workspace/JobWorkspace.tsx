@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { api, useResource } from "./client";
 import { useMatchAccess } from "./MatchAccess";
+import LoadState from "./LoadState";
 import MatchPreferences from "./MatchPreferences";
 import type { MatchSettings } from "./match-types";
 import type { jobWorkspace } from "@/lib/job-workspace";
@@ -219,18 +220,27 @@ export default function JobWorkspace() {
           </select>
         </label>
       </div>
-      {(error || resource.error) && (
+      {error && (
         <div role="alert" className="job-workspace-message">
-          {error || "Your jobs could not be loaded."}
+          {error}
           <button onClick={refresh}>Refresh</button>
         </div>
       )}
+      <LoadState
+        phase={resource.phase}
+        error={
+          resource.error && `Your jobs could not be loaded. ${resource.error}`
+        }
+        onRetry={refresh}
+        label="your jobs"
+        leaveHref="/discover"
+        leaveLabel="Go to Discover"
+      />
       {notice && (
         <p role="status" className="job-workspace-message">
           {notice}
         </p>
       )}
-      {resource.loading && !data && <p role="status">Loading your jobs…</p>}
       {data && tab === "matching" && !data.settings?.preferences && (
         <section className="job-workspace-empty">
           <h2>

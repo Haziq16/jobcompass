@@ -2,6 +2,8 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import {
   api,
+  isUncertain,
+  writeThenConfirm,
   apiForm,
   ApiError,
   errorCode,
@@ -31,7 +33,9 @@ test("an HTML gateway page is classified by status, not a JSON parse error", asy
   reply("<html><body>504 Gateway Timeout</body></html>", 504, {
     "content-type": "text/html",
   });
-  const timeout = await failure(api("catalog"));
+  const timeout = await failure(
+    api("catalog", "GET", undefined, { retry: false }),
+  );
   assert.ok(timeout instanceof ApiError);
   assert.equal(timeout.code, "gateway_timeout");
   assert.equal(timeout.status, 504);
@@ -51,7 +55,9 @@ test("JSON errors keep their code, Retry-After and request ID", async () => {
       "retry-after": "5",
     },
   );
-  const outage = await failure(api("catalog"));
+  const outage = await failure(
+    api("catalog", "GET", undefined, { retry: false }),
+  );
   assert.equal(outage.code, "database_unavailable");
   assert.equal(outage.retryAfter, 5);
   assert.equal(outage.requestId, "r-1");
@@ -90,7 +96,9 @@ test("a dropped connection is offline", async () => {
   globalThis.fetch = async () => {
     throw new TypeError("Failed to fetch");
   };
-  const offline = await failure(api("catalog"));
+  const offline = await failure(
+    api("catalog", "GET", undefined, { retry: false }),
+  );
   assert.equal(offline.code, "offline");
   assert.equal(errorCode(offline), "offline");
   assert.equal(errorCode(new Error("plain")), "request_failed");
@@ -149,4 +157,109 @@ test("uploads and downloads share the same classification", async () => {
     new Response("<html>oops</html>", { status: 502 }),
   );
   assert.equal(download.code, "server_unreachable");
+});
+
+test("a read retries once after a brief outage, honouring Retry-After", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return calls === 1
+      ? new Response(JSON.stringify({ error: "database_unavailable" }), {
+          status: 503,
+          headers: { ...json, "retry-after": "0" },
+        })
+      : new Response(JSON.stringify({ rows: 1 }), {
+          status: 200,
+          headers: json,
+        });
+  };
+  assert.deepEqual(await api("catalog"), { rows: 1 });
+  assert.equal(calls, 2);
+  calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return new Response(JSON.stringify({ error: "database_unavailable" }), {
+      status: 503,
+      headers: { ...json, "retry-after": "0" },
+    });
+  };
+  assert.equal((await failure(api("catalog"))).code, "database_unavailable");
+  assert.equal(calls, 2, "only one automatic retry");
+});
+
+test("writes and non-transient reads are never replayed automatically", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    throw new TypeError("Failed to fetch");
+  };
+  await failure(api("catalog/abc", "POST"));
+  assert.equal(calls, 1);
+  calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return new Response(JSON.stringify({ error: "server_error" }), {
+      status: 500,
+      headers: json,
+    });
+  };
+  await failure(api("catalog"));
+  assert.equal(calls, 1);
+});
+
+test("a save whose reply is lost is confirmed by re-reading, not replayed", async () => {
+  const requests: string[] = [];
+  globalThis.fetch = async (url, init) => {
+    requests.push(`${init?.method} ${url}`);
+    if (init?.method === "POST") throw new TypeError("Failed to fetch");
+    return new Response(JSON.stringify({ saved: true, personalJobId: "j1" }), {
+      status: 200,
+      headers: json,
+    });
+  };
+  const outcome = await writeThenConfirm(
+    () => api<{ jobId: string }>("catalog/abc", "POST"),
+    async () => {
+      const state = await api<{ saved: boolean; personalJobId: string }>(
+        "catalog/abc",
+      );
+      return state.saved ? { jobId: state.personalJobId } : null;
+    },
+  );
+  assert.deepEqual(outcome, { result: { jobId: "j1" }, confirmed: true });
+  assert.deepEqual(requests, ["POST /api/catalog/abc", "GET /api/catalog/abc"]);
+  // If the re-read shows it did not take effect, the original error stands.
+  globalThis.fetch = async (_url, init) => {
+    if (init?.method === "POST") throw new TypeError("Failed to fetch");
+    return new Response(JSON.stringify({ saved: false }), {
+      status: 200,
+      headers: json,
+    });
+  };
+  const lost = await failure(
+    writeThenConfirm(
+      () => api("catalog/abc", "POST"),
+      async () => null,
+    ),
+  );
+  assert.equal(lost.code, "offline");
+  assert.ok(isUncertain(lost));
+  // A clear refusal is reported as-is, without a confirming read.
+  let reads = 0;
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ error: "listing_unavailable" }), {
+      status: 404,
+      headers: json,
+    });
+  const refused = await failure(
+    writeThenConfirm(
+      () => api("catalog/abc", "POST"),
+      async () => {
+        reads++;
+        return null;
+      },
+    ),
+  );
+  assert.equal(refused.code, "listing_unavailable");
+  assert.equal(reads, 0);
 });
