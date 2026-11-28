@@ -14,7 +14,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { api, useResource } from "./client";
+import { api, errorCode, useResource } from "./client";
 import JobSearchForm from "./JobSearchForm";
 import DirectDiscovery from "./DirectDiscovery";
 import { usePersonalAi } from "./PersonalAiContext";
@@ -280,7 +280,7 @@ export default function CatalogDiscovery({
       refresh();
     } catch (e) {
       setSaveError(
-        (e as Error).message === "listing_unavailable"
+        errorCode(e) === "listing_unavailable"
           ? "This listing is no longer available in the current catalogue."
           : "Could not save this job. Please try again.",
       );

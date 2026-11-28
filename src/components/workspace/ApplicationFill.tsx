@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Download, ArrowUpRight, RefreshCw } from "lucide-react";
-import { api, useResource } from "./client";
+import { api, errorText, useResource } from "./client";
 import { useMatchAccess } from "./MatchAccess";
 import type { fillSetup, startFill } from "@/lib/application-filling";
 import ApplicationRecovery from "./ApplicationRecovery";
@@ -145,7 +145,7 @@ function Workspace({
         await api("application-fill/revoke", "POST", { id: grant.id }).catch(
           () => {},
         );
-      setError(errors[(e as Error).message] || (e as Error).message);
+      setError(errorText(e, errors));
     } finally {
       setBusy(false);
     }

@@ -9,7 +9,7 @@ import {
   type CandidateSection,
 } from "@/lib/application-memory-contracts";
 import type { CandidateResult, cvSuggestions } from "@/lib/application-memory";
-import { api } from "./client";
+import { api, apiForm, ApiError, errorCode } from "./client";
 type Suggestions = ReturnType<typeof cvSuggestions>;
 const sectionHelp: Record<CandidateSection, string> = {
   contact: "Use the contact details employers should receive.",
@@ -154,7 +154,7 @@ export default function CandidateEditor({
       );
       onSaved();
     } catch (e) {
-      const message = (e as Error).message;
+      const message = errorCode(e);
       setError(
         message === "revision_conflict"
           ? "Your profile changed in another tab. Keep this draft, then reload before saving."
@@ -173,16 +173,10 @@ export default function CandidateEditor({
       let result: Suggestions;
       if (file) {
         if (file.size > 5 * 1024 * 1024)
-          throw new Error("Choose a CV under 5 MB.");
+          throw new ApiError("cv_too_large", 413);
         const form = new FormData();
         form.set("file", file);
-        const r = await fetch("/api/application-profile/import", {
-          method: "POST",
-          body: form,
-        });
-        const body = await r.json();
-        if (!r.ok) throw new Error(body.error);
-        result = body;
+        result = await apiForm<Suggestions>("application-profile/import", form);
       } else
         result = await api<Suggestions>(
           "application-profile/import-existing",
@@ -192,7 +186,7 @@ export default function CandidateEditor({
       setSuggestions(result);
     } catch (e) {
       setError(
-        (e as Error).message === "cv_source_missing"
+        errorCode(e) === "cv_source_missing"
           ? "No saved CV is available yet. Upload a PDF or DOCX."
           : "Could not read this CV. Choose a valid PDF or DOCX under 5 MB; your draft is unchanged.",
       );

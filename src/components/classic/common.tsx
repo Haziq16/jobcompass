@@ -2,6 +2,7 @@
 import { type ReactNode } from "react";
 import { type ApplyLink, type ProviderSearchInput } from "@/lib/contracts";
 import { matchJob, type MatchProfile } from "@/lib/matching";
+import { api as sharedApi, errorText } from "../workspace/client";
 
 export type Profile = MatchProfile & { cvText: string };
 export type AppData = {
@@ -104,8 +105,6 @@ export const countries = [
 export const errors: Record<string, string> = {
   provider_paused:
     "Discovery is paused after a provider quota response. Review your dashboard, reconcile usage and resume in Settings.",
-  database_unavailable:
-    "Start PostgreSQL and apply migrations to connect your workspace. See README.md for the two setup commands.",
   disconnected:
     "Configure JSEARCH_API_KEY in the server environment, then restart or redeploy. Your stored jobs are still available.",
   confirm_plan:
@@ -135,23 +134,17 @@ export const errors: Record<string, string> = {
   cv_no_text: "No text found. Paste your CV text instead.",
   forbidden: "This private workspace can only be accessed on localhost.",
 };
+/** The shared API client with this screen's provider wording layered on top. */
 export async function api<T>(
   path: string,
   method = "GET",
   data?: unknown,
 ): Promise<T> {
-  const response = await fetch("/api/" + path, {
-    method,
-    headers: data ? { "Content-Type": "application/json" } : undefined,
-    body: data ? JSON.stringify(data) : undefined,
-  });
-  const value = await response.json();
-  if (!response.ok)
-    throw new Error(
-      errors[value.error] ||
-        "Something went wrong. Your stored data has been preserved.",
-    );
-  return value;
+  try {
+    return await sharedApi<T>(path, method, data);
+  } catch (e) {
+    throw new Error(errorText(e, errors));
+  }
 }
 export function date(value: string | null) {
   return value

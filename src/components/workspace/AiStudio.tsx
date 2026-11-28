@@ -12,7 +12,8 @@ import {
   ArrowRight,
   X,
 } from "lucide-react";
-import { api, useResource } from "./client";
+import { api, apiForm, ApiError, errorText, useResource } from "./client";
+import { errorMessage } from "@/lib/error-messages";
 import { usePersonalAi } from "./PersonalAiContext";
 import { resumeChecks } from "@/lib/resume-checks";
 import type { Job, Run } from "./ai-studio-types";
@@ -26,55 +27,22 @@ import { AtsReport } from "./AtsReport";
 import type { ParsedCv } from "@/lib/ats-analysis";
 import type { CvSourceDocument } from "@/lib/original-cv-contracts";
 
+// Studio-specific wording; every other code uses the shared error catalogue.
 const messages: Record<string, string> = {
-  model_list_unavailable:
-    "The provider’s model list could not be loaded. You can enter an available model ID manually. No generation was requested.",
   model_list_timeout:
     "The provider’s model list took too long to respond. No review was sent. Try loading the list again or enter a model ID.",
-  saved_connection_missing:
-    "Your saved connection was removed or belongs to another provider. Enter a key to save a new connection.",
-  saved_connection_unreadable:
-    "Your saved key could not be unlocked. Replace it with a new key and save the connection again.",
-  connection_storage_unavailable:
-    "Secure connection storage is unavailable. You can still use a key for this tab only.",
-  provider_auth_failed:
-    "The provider rejected this key or its permissions. Check the key in your provider account.",
-  provider_credit_required:
-    "Your provider requires credits or billing before this model can run.",
-  provider_rate_limit:
-    "Your provider rate limit was reached. No automatic retry was made.",
-  provider_model_unavailable:
-    "This model is not available to your provider account. Choose another model ID.",
   provider_timeout:
     "The review reached its time limit or the provider timed out before returning a result. It may have billed the request. No automatic retry was made.",
-  provider_failed_or_invalid_output:
-    "The provider failed or did not return the required structured output. It may have billed the request. Try a compatible text model only when you choose to run another review.",
-  ungrounded_evidence:
-    "The model returned résumé evidence that could not be verified. The result was rejected; no invented text was saved as a report.",
-  ungrounded_requirement:
-    "The model returned an unsupported job requirement. The result was rejected.",
-  contradictory_evidence:
-    "The model returned contradictory evidence. The result was rejected.",
   ai_review_in_progress:
     "Another review is still running. Open recent reviews to check it before starting another.",
-  job_description_required:
-    "This job does not have enough description text for a useful review. Choose another posting.",
-  cv_no_text:
-    "No text could be extracted. Use a text-based PDF/DOCX or paste your résumé text; image-only scans need OCR first.",
   cv_too_large: "Choose a PDF or DOCX smaller than 3 MB.",
   cv_too_many_pages:
     "This PDF exceeds 40 pages. Use a focused résumé or paste the relevant text for review.",
-  unsupported_cv:
-    "Use a standard PDF or DOCX without embedded objects, or paste plain text.",
-  ai_disabled:
-    "AI has been switched off. Discovery and your saved jobs are still available.",
-  ai_not_available: "AI is not enabled for this account.",
   ai_daily_limit:
     "The daily review limit has been reached. Failed attempts also count; existing reports remain available.",
 };
-const message = (code: string) =>
-  messages[code] ||
-  "This request could not be completed. Check your inputs and try again when ready.";
+const message = (code: string) => errorMessage(code, messages);
+const failure = (e: unknown) => errorText(e, messages);
 export default function AiStudio() {
   const router = useRouter(),
     params = useSearchParams();
@@ -321,7 +289,7 @@ export default function AiStudio() {
       );
     } catch (e) {
       setModels([]);
-      setModelError(message((e as Error).message));
+      setModelError(failure(e));
     } finally {
       setLoadingModels(false);
     }
@@ -344,7 +312,7 @@ export default function AiStudio() {
         "Connection saved securely. Your provider and model will be ready after refresh or your next sign-in.",
       );
     } catch (e) {
-      setModelError(message((e as Error).message));
+      setModelError(failure(e));
     } finally {
       setSavingConnection(false);
     }
@@ -360,17 +328,15 @@ export default function AiStudio() {
       const form = new FormData();
       form.set("file", file);
       form.set("default", String(saveDefaultCv));
-      const response = await fetch(
-        file.name.toLowerCase().endsWith(".docx")
-          ? "/api/ai/cv-source"
-          : "/api/ai/parse",
-        {
-          method: "POST",
-          body: form,
-        },
+      const result = await apiForm<{
+        text: string;
+        parser?: Parameters<typeof setParsedUpload>[0];
+        sourceDocument?: Parameters<typeof setSourceDocument>[0];
+        truncated?: boolean;
+      }>(
+        file.name.toLowerCase().endsWith(".docx") ? "ai/cv-source" : "ai/parse",
+        form,
       );
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
       changeResume(result.text);
       setParsedUpload(result.parser || null);
       setSourceDocument(result.sourceDocument || null);
@@ -381,7 +347,7 @@ export default function AiStudio() {
           : "CV imported. Check text accuracy before continuing. No AI used.",
       );
     } catch (e) {
-      setError(message((e as Error).message));
+      setError(failure(e));
     } finally {
       setUploading(false);
     }
@@ -432,10 +398,12 @@ export default function AiStudio() {
       else if (result.state !== "succeeded")
         setError(message(result.error || "provider_failed_or_invalid_output"));
     } catch (e) {
-      const code = (e as Error).message;
+      // A clear refusal (4xx) means nothing ran. Anything else may have
+      // reached the provider, so never suggest a blind retry.
       setError(
-        messages[code] ||
-          "We couldn’t receive the result. Check recent reviews before starting another request; your provider may already have processed it.",
+        e instanceof ApiError && e.status >= 400 && e.status < 500
+          ? failure(e)
+          : "We couldn’t receive the result. Check recent reviews before starting another request; your provider may already have processed it.",
       );
       history.refresh();
     } finally {
@@ -461,7 +429,7 @@ export default function AiStudio() {
           { scroll: false },
         );
     } catch (e) {
-      setError(message((e as Error).message));
+      setError(failure(e));
     }
   }
   const ready = Boolean(

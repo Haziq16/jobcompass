@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { api } from "./client";
+import { api, errorText } from "./client";
 
 const messages: Record<string, string> = {
   board_not_found:
@@ -55,7 +55,7 @@ export default function DirectDiscovery() {
           : `${result.count ?? 0} matching jobs ${result.cached ? "available from cache" : "imported from the public board"}. Open Jobs to browse them. JSearch units used: 0.`,
       );
     } catch (e) {
-      setError(messages[(e as Error).message] || (e as Error).message);
+      setError(errorText(e, messages));
     } finally {
       setBusy(false);
     }

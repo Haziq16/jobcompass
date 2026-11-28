@@ -13,7 +13,12 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { api, useResource } from "./client";
+import {
+  api,
+  errorCode,
+  errorText as describeError,
+  useResource,
+} from "./client";
 import MatchPreferences from "./MatchPreferences";
 import MatchCard, { MatchDetails } from "./MatchCard";
 import { passReasons } from "@/lib/match-contracts";
@@ -27,12 +32,12 @@ import { usePersonalAi } from "./PersonalAiContext";
 import { useMatchAccess } from "./MatchAccess";
 type Deck = { jobs: MatchListing[]; total: number };
 const errorText = (e: unknown) => {
-  const text = (e as Error).message;
+  const text = errorCode(e);
   return text === "revision_conflict"
     ? "This changed in another tab. Reload to use the latest version."
     : text === "listing_unavailable"
       ? "This listing is no longer confirmed available. Reload to continue."
-      : "Could not save your change. Your current job is still here. Try again.";
+      : `Could not save your change. Your current job is still here. ${describeError(e)}`;
 };
 function Deck({
   onChange,

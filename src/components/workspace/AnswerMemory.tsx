@@ -11,7 +11,12 @@ import type {
   applicationMemory,
   lookupApplicationAnswer,
 } from "@/lib/application-memory";
-import { api, useResource } from "./client";
+import {
+  api,
+  errorCode,
+  errorText as describeError,
+  useResource,
+} from "./client";
 type Memory = Awaited<ReturnType<typeof applicationMemory>>;
 type Lookup = Awaited<ReturnType<typeof lookupApplicationAnswer>>;
 type Answer = Memory["answers"][number];
@@ -34,7 +39,8 @@ const errorText = (e: unknown) =>
         "This changed in another tab. Reload the library before editing.",
       answer_country_required:
         "Choose a country for salary, authorization or sponsorship answers.",
-      answer_context_required:"This answer requires a country or employer. Keep its current context or choose reuse within the same country.",
+      answer_context_required:
+        "This answer requires a country or employer. Keep its current context or choose reuse within the same country.",
       answer_company_required:
         "Choose the employer for a company-specific answer.",
       question_country_mismatch:
@@ -50,8 +56,8 @@ const errorText = (e: unknown) =>
       answer_expiry_in_past:
         "Choose a future expiry date, or leave it blank to renew with the default policy.",
     }) as Record<string, string>
-  )[(e as Error).message] ||
-  "Could not save your change. Your draft is still here.";
+  )[errorCode(e)] ||
+  `Could not save your change. Your draft is still here. ${describeError(e)}`;
 function initial(
   question = "",
   context = { country: "", company: "", catalogId: null as string | null },

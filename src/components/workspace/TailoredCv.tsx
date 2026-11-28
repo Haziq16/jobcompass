@@ -1,7 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Download, Sparkles, FileText } from "lucide-react";
-import { api, useResource } from "./client";
+import {
+  api,
+  apiForm,
+  ApiError,
+  errorCode,
+  responseError,
+  useResource,
+} from "./client";
 import { usePersonalAi } from "./PersonalAiContext";
 import { ReviewWaiting } from "./ReviewWaiting";
 import type { Run } from "./ai-studio-types";
@@ -42,6 +49,8 @@ const errors: Record<string, string> = {
   revision_conflict:
     "This draft changed in another tab. Reload the saved versions before editing or downloading.",
   draft_not_found: "This CV draft is no longer available.",
+  ai_daily_limit:
+    "Your daily AI allowance is used. Your saved CV versions remain available.",
 };
 function CvPaper({ text }: { text: string }) {
   const headings = new Set([
@@ -134,15 +143,7 @@ export function TailoredCv({
     Boolean(
       config.model && (config.saved || config.apiKey.trim().length >= 12),
     );
-  const failed = (code: string) =>
-    errors[code] ||
-    {
-      "This draft changed in another tab. Reload before editing or approving.":
-        errors.revision_conflict,
-      "AI daily generation limit reached. Existing drafts remain available.":
-        "Your daily AI allowance is used. Your saved CV versions remain available.",
-    }[code] ||
-    errorMessage(code);
+  const failed = (code: string) => errors[code] || errorMessage(code);
   async function generate() {
     if (!connected || !consent || busy) return;
     setBusy(true);
@@ -171,14 +172,14 @@ export function TailoredCv({
       if (value.state !== "succeeded" && value.state !== "pending")
         setError(failed(value.error || "provider_failed_or_invalid_output"));
     } catch (e) {
-      setError(failed((e as Error).message));
+      setError(failed(errorCode(e)));
       history.refresh();
     } finally {
       setBusy(false);
     }
   }
   async function save(approved: boolean) {
-    if (!draft) throw new Error("draft_not_found");
+    if (!draft) throw new ApiError("draft_not_found", 404);
     const value = await api<Draft>(`ai/cv-drafts/${draft.id}`, "PATCH", {
       content: text,
       revision: draft.revision,
@@ -194,7 +195,7 @@ export function TailoredCv({
     try {
       await save(false);
     } catch (e) {
-      setError(failed((e as Error).message));
+      setError(failed(errorCode(e)));
     } finally {
       setSaving(false);
     }
@@ -208,11 +209,11 @@ export function TailoredCv({
         `ai/reviews/${review.id}/cv`,
       );
       const current = result.drafts.find((row) => row.id === draft.id);
-      if (!current) throw new Error("draft_not_found");
+      if (!current) throw new ApiError("draft_not_found", 404);
       choose(current);
       history.refresh();
     } catch (e) {
-      setError(failed((e as Error).message));
+      setError(failed(errorCode(e)));
     } finally {
       setSaving(false);
     }
@@ -227,7 +228,7 @@ export function TailoredCv({
         `/api/ai/cv-drafts/${current.id}/download?format=${format}&revision=${current.revision}`,
         { cache: "no-store" },
       );
-      if (!response.ok) throw new Error((await response.json()).error);
+      if (!response.ok) throw await responseError(response);
       const url = URL.createObjectURL(await response.blob());
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -235,7 +236,7 @@ export function TailoredCv({
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      setError(failed((e as Error).message));
+      setError(failed(errorCode(e)));
     } finally {
       setSaving(false);
     }
@@ -253,7 +254,7 @@ export function TailoredCv({
       );
       onUseForApplication?.(asset);
     } catch (e) {
-      setError(failed((e as Error).message));
+      setError(failed(errorCode(e)));
     } finally {
       setSaving(false);
     }
@@ -314,17 +315,14 @@ export function TailoredCv({
                   const form = new FormData();
                   form.set("file", file);
                   form.set("reviewId", review.id);
-                  const response = await fetch("/api/ai/cv-source", {
-                    method: "POST",
-                    body: form,
-                  });
-                  const value = await response.json();
-                  if (!response.ok) throw new Error(value.error);
+                  const value = await apiForm<{
+                    sourceDocument: typeof sourceDocument;
+                  }>("ai/cv-source", form);
                   setSourceDocument(value.sourceDocument);
                   setLayout("original");
                 } catch (err) {
                   setError(
-                    (err as Error).message === "cv_source_mismatch"
+                    errorCode(err) === "cv_source_mismatch"
                       ? "This file’s text does not match the CV saved with this review. Attach its original DOCX or start a new review using the new file."
                       : "The original DOCX could not be attached. Use a standard Word file under 3 MB.",
                   );
