@@ -27,15 +27,14 @@
   color: var(--release-muted);
 }
 .match-view-switch,
-.match-list-switch {
+.discover-view-switch {
   display: flex;
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
 }
 .match-view-switch a,
-.match-list-switch a,
-.match-list-switch span {
+.discover-view-switch a {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -46,7 +45,7 @@
   text-decoration: none;
 }
 .match-view-switch a[aria-current],
-.match-list-switch span {
+.discover-view-switch a[aria-current] {
   color: var(--release-ink);
   background: var(--workspace-selected);
   font-weight: 600;
@@ -54,7 +53,7 @@
 .match-view-switch span {
   font-variant-numeric: tabular-nums;
 }
-.match-list-switch {
+.discover-view-switch {
   margin-bottom: 20px;
 }
 .match-toolbar {
@@ -107,7 +106,7 @@ html[data-theme="dark"] .match-dialog button.primary {
 }
 .match-workspace :focus-visible,
 .match-dialog :focus-visible,
-.match-list-switch :focus-visible {
+.discover-view-switch :focus-visible {
   outline: 2px solid var(--release-accent);
   outline-offset: 4px;
 }

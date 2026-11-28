@@ -10,7 +10,6 @@ import {
   Check,
   SlidersHorizontal,
   RotateCcw,
-  List,
   Search,
   X,
 } from "lucide-react";
@@ -160,7 +159,10 @@ function Deck({
             <Search size={17} />
             Search
           </button>
-          <button type="button" onClick={() => router.replace("/discover")}>
+          <button
+            type="button"
+            onClick={() => router.replace("/discover?view=swipe")}
+          >
             Clear
           </button>
         </form>
@@ -786,15 +788,9 @@ function EnabledMatchWorkspace() {
           </p>
         </div>
         <div className="match-view-switch" aria-label="Discovery views">
-          <Link href="/discover" aria-current={!isQueue ? "page" : undefined}>
-            Swipe
-          </Link>
-          <Link href="/discover?view=list">
-            <List size={16} />
-            List
-          </Link>
+          {isQueue && <Link href="/discover?view=swipe">Swipe</Link>}
           <Link href="/queue" aria-current={isQueue ? "page" : undefined}>
-            Queue <span>{collection.data?.counts.queued || 0}</span>
+            To apply <span>{collection.data?.counts.queued || 0}</span>
           </Link>
           {!isQueue && settings.data?.preferences && (
             <button
@@ -863,7 +859,7 @@ function EnabledMatchWorkspace() {
           onCancel={() =>
             settings.data?.preferences
               ? setSetup(false)
-              : router.push("/discover?view=list")
+              : router.push("/discover")
           }
         />
       ) : (
