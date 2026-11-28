@@ -6,6 +6,7 @@ import { z } from "@/lib/zod";
 import { db } from "@/lib/db";
 import { workspaceId } from "@/lib/workspace-context";
 import { AppError } from "@/lib/contracts";
+import { timed, timedJson } from "@/lib/request-context";
 export const dynamic = "force-dynamic";
 export function GET(req: Request) {
   return accountRequest(req, async () => {
@@ -27,10 +28,12 @@ export function GET(req: Request) {
         }),
       });
     }
-    return Response.json(
-      await jobWorkspace(
-        new URL(req.url).searchParams,
-        canUseMatches(session?.user),
+    return timedJson(
+      await timed("db", () =>
+        jobWorkspace(
+          new URL(req.url).searchParams,
+          canUseMatches(session?.user),
+        ),
       ),
     );
   });

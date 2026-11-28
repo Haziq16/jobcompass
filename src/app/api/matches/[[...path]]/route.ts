@@ -1,4 +1,5 @@
 import { z } from "@/lib/zod";
+import { timed, timedJson } from "@/lib/request-context";
 import { accountRequest } from "@/lib/account-request";
 import { readJson } from "@/lib/http";
 import { AppError } from "@/lib/contracts";
@@ -29,7 +30,7 @@ function handler(req: Request, context: Context) {
     if (req.method === "GET") {
       if (path === "settings") return Response.json(await matchSettings());
       if (path === "deck")
-        return Response.json(await matchDeck(url.searchParams));
+        return timedJson(await timed("db", () => matchDeck(url.searchParams)));
       if (path === "collection") {
         const state = z
           .enum(["queued", "saved", "passed", "removed"])

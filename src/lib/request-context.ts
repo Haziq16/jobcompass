@@ -59,6 +59,22 @@ export async function timed<T>(name: string, action: () => Promise<T>) {
   }
 }
 
+/** Response.json with the encoding time recorded as "serialize". */
+export function timedJson(data: unknown, init: ResponseInit = {}) {
+  const start = performance.now();
+  const body = JSON.stringify(data);
+  const context = storage.getStore();
+  if (context)
+    context.timings.set(
+      "serialize",
+      (context.timings.get("serialize") || 0) + performance.now() - start,
+    );
+  const headers = new Headers(init.headers);
+  if (!headers.has("content-type"))
+    headers.set("content-type", "application/json");
+  return new Response(body, { ...init, headers });
+}
+
 export function serverTiming(context: RequestContext) {
   return [...context.timings]
     .map(([name, ms]) => `${name};dur=${ms.toFixed(1)}`)

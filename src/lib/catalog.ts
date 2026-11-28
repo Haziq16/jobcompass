@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { timed } from "./request-context";
 import {
   catalogBudget,
   catalogCapacity,
@@ -403,30 +404,33 @@ export async function listCatalog(
     : query && (!params.get("sort") || params.get("sort") === "relevance")
       ? Prisma.sql`${relevance} DESC,${dateOrder}`
       : dateOrder;
-  const [ids, count, boards, sync] = await Promise.all([
-    authDb.$queryRaw<
-      { id: string }[]
-    >`SELECT j.id FROM "CatalogJob" j JOIN "CatalogBoard" b ON b.id=j."boardId" WHERE ${where} ORDER BY ${order} LIMIT 30 OFFSET ${(page - 1) * 30}`,
-    authDb.$queryRaw<
-      { count: number }[]
-    >`SELECT COUNT(*)::int AS count FROM "CatalogJob" j JOIN "CatalogBoard" b ON b.id=j."boardId" WHERE ${where}`,
-    authDb.catalogBoard.findMany({
-      where: { enabled: true },
-      select: {
-        id: true,
-        name: true,
-        platform: true,
-        jobCount: true,
-        lastSuccessAt: true,
-        error: true,
-      },
-      orderBy: { name: "asc" },
-    }),
-    authDb.catalogSync.findUnique({
-      where: { id: "global" },
-      select: { startedAt: true, finishedAt: true, leaseUntil: true },
-    }),
-  ]);
+  // "rank" is the ordered, counted catalogue query (ranking runs in SQL).
+  const [ids, count, boards, sync] = await timed("rank", () =>
+    Promise.all([
+      authDb.$queryRaw<
+        { id: string }[]
+      >`SELECT j.id FROM "CatalogJob" j JOIN "CatalogBoard" b ON b.id=j."boardId" WHERE ${where} ORDER BY ${order} LIMIT 30 OFFSET ${(page - 1) * 30}`,
+      authDb.$queryRaw<
+        { count: number }[]
+      >`SELECT COUNT(*)::int AS count FROM "CatalogJob" j JOIN "CatalogBoard" b ON b.id=j."boardId" WHERE ${where}`,
+      authDb.catalogBoard.findMany({
+        where: { enabled: true },
+        select: {
+          id: true,
+          name: true,
+          platform: true,
+          jobCount: true,
+          lastSuccessAt: true,
+          error: true,
+        },
+        orderBy: { name: "asc" },
+      }),
+      authDb.catalogSync.findUnique({
+        where: { id: "global" },
+        select: { startedAt: true, finishedAt: true, leaseUntil: true },
+      }),
+    ]),
+  );
   const rows = await authDb.catalogJob.findMany({
     where: { id: { in: ids.map((j) => j.id) } },
     select: {

@@ -5,6 +5,7 @@ import { apiError } from "../src/lib/http";
 import { AppError } from "../src/lib/contracts";
 import { accountRequest } from "../src/lib/account-request";
 import { z } from "../src/lib/zod";
+import { timed, timedJson } from "../src/lib/request-context";
 
 function quietly<T>(action: () => T) {
   const logged: string[] = [];
@@ -91,4 +92,26 @@ test("error logs carry route, code, duration and request ID only", async () => {
     /^api_error · GET \/api\/example · server_error · Error · \d+ms · sin1::abc-123$/,
   );
   assert.ok(!logged[0].includes("private"));
+});
+
+test("successful responses carry a request ID and Server-Timing", async () => {
+  const access = process.env.APP_ACCESS;
+  process.env.APP_ACCESS = "local";
+  try {
+    const response = await accountRequest(
+      new Request("http://127.0.0.1/api/catalog", {
+        headers: { host: "127.0.0.1:3000" },
+      }),
+      async () =>
+        timedJson(await timed("db", async () => ({ jobs: [] as string[] }))),
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { jobs: [] });
+    assert.match(response.headers.get("x-request-id") || "", /^[\w-]{36}$/);
+    const timing = response.headers.get("server-timing") || "";
+    for (const name of ["auth", "db", "serialize"])
+      assert.match(timing, new RegExp(`${name};dur=\\d+\\.\\d`), timing);
+  } finally {
+    process.env.APP_ACCESS = access;
+  }
 });
