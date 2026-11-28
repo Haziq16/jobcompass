@@ -24,3 +24,17 @@ export function errorCode(error: unknown) {
     [e?.code, e?.meta?.code].filter(Boolean).join(":") || e?.name || "unknown"
   );
 }
+/**
+ * Prisma errors that mean the database could not be reached or the connection
+ * pool was exhausted: P1001 unreachable, P1002 timed out, P1008 operation timed
+ * out, P1017 connection closed, P2024 pool timeout.
+ */
+const connectionCodes = new Set(["P1001", "P1002", "P1008", "P1017", "P2024"]);
+export function isDatabaseUnavailable(error: unknown) {
+  const e = error as { code?: string; errorCode?: string; name?: string };
+  return (
+    connectionCodes.has(e?.code || "") ||
+    connectionCodes.has(e?.errorCode || "") ||
+    e?.name === "PrismaClientInitializationError"
+  );
+}

@@ -328,7 +328,10 @@ test("storage-full errors get their own code and only codes are logged", async (
   try {
     const response = apiError(full);
     assert.equal(response.status, 507);
-    assert.deepEqual(await response.json(), { error: "database_storage_full" });
+    const body = await response.json();
+    assert.equal(body.error, "database_storage_full");
+    assert.match(body.requestId, /^[\w:.-]+$/);
+    assert.deepEqual(Object.keys(body).sort(), ["error", "requestId"]);
     assert.equal(apiError({ code: "P1001" }).status, 503);
   } finally {
     console.error = original;

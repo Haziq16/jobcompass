@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError } from "@/lib/http";
 import { z } from "@/lib/zod";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -471,23 +472,7 @@ async function handler(
     }
     throw new AppError("not_found", 404);
   } catch (error) {
-    if (error instanceof z.ZodError)
-      return NextResponse.json(
-        {
-          error: "invalid_input",
-          message: "Please check the supplied fields.",
-        },
-        { status: 400 },
-      );
-    if (error instanceof AppError)
-      return NextResponse.json({ error: error.code }, { status: error.status });
-    return NextResponse.json(
-      {
-        error: "database_unavailable",
-        message: "Check PostgreSQL is running and migrations are applied.",
-      },
-      { status: 503 },
-    );
+    return apiError(error);
   }
 }
 function scopedHandler(

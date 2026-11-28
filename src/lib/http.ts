@@ -1,5 +1,7 @@
 import { z } from "./zod";
-import { errorCode, isStorageFull } from "./db-errors";
+import { randomUUID } from "node:crypto";
+import { errorCode, isDatabaseUnavailable, isStorageFull } from "./db-errors";
+import { currentRequest } from "./request-context";
 import { Prisma } from "@prisma/client";
 import { AppError } from "./contracts";
 export async function boundedBytes(req: Request, limit = 400000) {
@@ -27,16 +29,45 @@ export async function readJson(req: Request) {
     throw new AppError("invalid_json");
   }
 }
+function errorResponse(
+  code: string,
+  status: number,
+  cause: unknown,
+  headers: Record<string, string> = {},
+) {
+  const context = currentRequest();
+  const requestId = context?.requestId || randomUUID();
+  const duration = context
+    ? Math.round(performance.now() - context.startedAt)
+    : null;
+  // Codes only, never messages, queries or data. 4xx are expected outcomes.
+  const line = [
+    "api_error",
+    context?.route || "unknown",
+    code,
+    status >= 500 ? errorCode(cause) : null,
+    duration === null ? null : `${duration}ms`,
+    requestId,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  if (status >= 500) console.error(line);
+  else console.warn(line);
+  return Response.json(
+    { error: code, requestId },
+    { status, headers: { "x-request-id": requestId, ...headers } },
+  );
+}
 export function apiError(e: unknown) {
-  if (e instanceof AppError)
-    return Response.json({ error: e.code }, { status: e.status });
-  if (e instanceof z.ZodError)
-    return Response.json({ error: "invalid_input" }, { status: 400 });
+  if (e instanceof AppError) return errorResponse(e.code, e.status, e);
+  if (e instanceof z.ZodError) return errorResponse("invalid_input", 400, e);
   if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025")
-    return Response.json({ error: "not_found" }, { status: 404 });
-  // Log only a code, never the message, query or data.
-  console.error("api_database_error", errorCode(e));
-  if (isStorageFull(e))
-    return Response.json({ error: "database_storage_full" }, { status: 507 });
-  return Response.json({ error: "database_unavailable" }, { status: 503 });
+    return errorResponse("not_found", 404, e);
+  if (isStorageFull(e)) return errorResponse("database_storage_full", 507, e);
+  if (isDatabaseUnavailable(e))
+    return errorResponse("database_unavailable", 503, e, {
+      "Retry-After": "5",
+    });
+  // A bug or an unexpected failure. Don't call it a database outage.
+  return errorResponse("server_error", 500, e);
 }
