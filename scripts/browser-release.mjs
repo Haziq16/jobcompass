@@ -105,7 +105,7 @@ execFileSync(
 );
 const db = new PrismaClient({ datasourceUrl: source.toString() });
 await db.$executeRawUnsafe(
-  'TRUNCATE TABLE "ApplicationFillSession", "RateLimit", "CandidateProfile", "ApplicationAnswer", "ApplicationQuestion", "MatchPreferences", "MatchDecision", "MatchAction", "AiConnection", "AiReview", "CatalogBoard", "CatalogJob", "CatalogSync", "User", "Job", "Profile", "Settings", "SearchRun", "ApiRequestLedger", "ProfileVersion", "ResumeAsset" CASCADE',
+  'TRUNCATE TABLE "ApplicationFillSession", "RateLimit", "CandidateProfile", "ApplicationAnswer", "ApplicationQuestion", "MatchPreferences", "MatchDecision", "MatchAction", "AiConnection", "AiReview", "CatalogBoard", "CatalogJob", "CatalogSync", "User", "Job", "Profile", "Settings", "SearchRun", "ApiRequestLedger", "ProfileVersion", "ResumeAsset", "SavedSearch" CASCADE',
 );
 const catalogNow = new Date();
 await db.catalogBoard.createMany({
@@ -185,6 +185,13 @@ for (let start = 0; start < 3005; start += 200)
     }),
   });
 await db.catalogSync.create({ data: { id: "global", finishedAt: catalogNow } });
+// The fixture rows are inserted directly, so derive their facets with the
+// same backfill the hosted catalogue uses.
+execFileSync(
+  process.execPath,
+  ["--import=tsx", "scripts/backfill-catalog-facets.ts", "--execute"],
+  { env, stdio: "pipe" },
+);
 mkdirSync("test-results", { recursive: true });
 const log = createWriteStream("test-results/release-server.log");
 const server = spawn(
@@ -778,20 +785,31 @@ try {
   );
   await page.getByText("Page 2 of 101", { exact: true }).waitFor();
   check("Shared catalogue paginates more than 3,000 jobs in the database");
+  const sourceLabels = {
+    workable: "Workable",
+    recruitee: "Recruitee",
+    "lever-eu": "Lever EU",
+  };
+  let previous = null;
   for (const platform of ["workable", "recruitee", "lever-eu"]) {
-    await page.getByRole("button", { name: /^Filters/ }).click();
+    await page.getByRole("button", { name: /^More filters/ }).click();
+    if (previous)
+      await page
+        .getByRole("checkbox", { name: sourceLabels[previous], exact: true })
+        .uncheck();
     await page
-      .getByRole("combobox", { name: "Job source", exact: true })
-      .selectOption(platform);
+      .getByRole("checkbox", { name: sourceLabels[platform], exact: true })
+      .check();
     await page
       .getByRole("button", { name: "Apply filters", exact: true })
       .click();
     // Applying a filter starts again at page 1.
     await page.waitForURL(
       (url) =>
-        url.searchParams.get("platform") === platform &&
+        url.searchParams.get("source") === platform &&
         !url.searchParams.has("page"),
     );
+    previous = platform;
     await page
       .getByRole("heading", { name: "No jobs match this search", exact: true })
       .waitFor();
@@ -803,12 +821,72 @@ try {
       exact: true,
     })
     .click();
-  await page.waitForURL((url) => !url.searchParams.has("platform"));
+  await page.waitForURL((url) => !url.searchParams.get("source"));
   await page
     .getByRole("heading", { name: "Showing 1–30 of 3,005 jobs", exact: true })
     .waitFor();
   check(
     "Additional ATS source filters apply explicitly, reset the page, clear by chip and never return unrelated source jobs",
+  );
+  await page.getByRole("button", { name: /^Team/ }).click();
+  const dataOption = page
+    .locator(".filter-option")
+    .filter({ hasText: /^Data/ });
+  await dataOption.locator("small").waitFor();
+  assert.equal((await dataOption.locator("small").innerText()).trim(), "501");
+  await dataOption.locator("input").check();
+  await page
+    .getByRole("button", { name: "Apply filters", exact: true })
+    .click();
+  await page.waitForURL((url) => url.searchParams.get("team") === "data");
+  await page
+    .getByRole("heading", {
+      name: "Showing 1–30 of 501 jobs matching your search",
+      exact: true,
+    })
+    .waitFor();
+  await page
+    .getByRole("list", { name: "Active filters" })
+    .getByRole("button", { name: "Remove filter: Team: Data", exact: true })
+    .click();
+  await page.waitForURL((url) => !url.searchParams.get("team"));
+  check("Filter options show counts for the current search and apply as chips");
+  const queryBox = page.getByRole("combobox", {
+    name: "What are you looking for?",
+  });
+  await queryBox.fill("Data An");
+  await page.getByRole("option", { name: /^Data Analyst/ }).waitFor();
+  await queryBox.press("ArrowDown");
+  await queryBox.press("Enter");
+  await page.waitForURL((url) => url.searchParams.get("q") === "Data Analyst");
+  const related = page.getByLabel("Also searching", { exact: true });
+  await related
+    .getByRole("button", { name: "Stop also searching reporting analyst" })
+    .click();
+  await page.waitForURL(
+    (url) => url.searchParams.get("notRelated") === "reporting analyst",
+  );
+  await related
+    .getByRole("button", { name: "Stop also searching bi analyst" })
+    .waitFor();
+  assert.equal(
+    await related.getByRole("button", { name: /^Stop also searching/ }).count(),
+    2,
+  );
+  await page.getByText("Saved searches", { exact: true }).click();
+  await page.getByLabel("Name this search", { exact: true }).fill("Analysts");
+  await page
+    .getByRole("button", { name: "Save this search", exact: true })
+    .click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Saved “Analysts”." })
+    .waitFor();
+  await page.getByRole("link", { name: "Analysts", exact: true }).waitFor();
+  await page.getByText("Saved searches", { exact: true }).click();
+  await page.goto(origin + "/discover");
+  check(
+    "Type-ahead picks a title, related titles show as removable chips, and a search can be saved",
   );
   await page
     .getByLabel("What are you looking for?", { exact: true })
@@ -1867,6 +1945,25 @@ try {
   }
   check(
     "On a phone, the search box and the first result are in the first screen",
+  );
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  const filterSheet = page.getByRole("dialog", { name: "Filters" });
+  await filterSheet.waitFor();
+  const sheetBox = await filterSheet.boundingBox();
+  assert.ok(sheetBox && sheetBox.height >= 800, "Filter sheet is full height");
+  await filterSheet
+    .locator(".filter-option")
+    .filter({ hasText: /^Design/ })
+    .locator("input")
+    .check();
+  await filterSheet
+    .getByRole("button", { name: /^Show [\d,]+ jobs?$/ })
+    .waitFor();
+  await filterSheet.getByRole("button", { name: /^Show / }).click();
+  await page.waitForURL((url) => url.searchParams.get("team") === "design");
+  await page.goto(origin + "/discover");
+  check(
+    "On a phone, filters open as a full-height sheet that previews how many jobs it will show",
   );
   await page.locator(".catalog-card h3 button").first().click();
   await page.getByRole("dialog").waitFor();
