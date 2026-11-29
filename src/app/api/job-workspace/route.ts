@@ -6,6 +6,8 @@ import { z } from "@/lib/zod";
 import { db } from "@/lib/db";
 import { workspaceId } from "@/lib/workspace-context";
 import { AppError } from "@/lib/contracts";
+import { readJson } from "@/lib/http";
+import { updateStudioApplication } from "@/lib/studio-application";
 import { timed, timedJson } from "@/lib/request-context";
 export const dynamic = "force-dynamic";
 export function GET(req: Request) {
@@ -36,5 +38,30 @@ export function GET(req: Request) {
         ),
       ),
     );
+  });
+}
+/**
+ * "Did you submit? · Mark as Applied" after the employer hand-off (6.5). The
+ * person confirms; JobCompass never submits. Repeating it keeps the first
+ * Applied time and adds no second event.
+ */
+export function POST(req: Request) {
+  return accountRequest(req, async () => {
+    const data = z
+      .object({
+        action: z.literal("confirm_applied"),
+        source: z.enum(["catalog", "workspace"]),
+        id: z.string().min(1).max(100),
+      })
+      .strict()
+      .parse(await readJson(req));
+    if (data.source === "catalog" && !/^[a-f0-9]{64}$/.test(data.id))
+      throw new AppError("not_found", 404);
+    const result = await updateStudioApplication(
+      data.source,
+      data.id,
+      "confirm_submission",
+    );
+    return Response.json({ application: result.application });
   });
 }
