@@ -288,6 +288,13 @@ try {
       ),
       `front page overflows at ${size.width}px`,
     );
+    if (size.width === 390)
+      assert.ok(
+        (await page
+          .locator(".hero")
+          .evaluate((h) => parseFloat(getComputedStyle(h).fontSize))) >= 60,
+        "phone wordmark keeps its designed size",
+      );
     await page.screenshot({
       path: `test-results/front-page-${size.width}.png`,
       fullPage: false,
@@ -2122,6 +2129,9 @@ try {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("**/discover");
   check("Sign-out and returning-account sign-in work");
+  await page.goto(origin + "/");
+  await page.waitForURL("**/discover");
+  check("Signed-in / goes to Discover");
   if (
     await page
       .getByRole("button", { name: "Open navigation", exact: true })

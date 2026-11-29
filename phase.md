@@ -110,7 +110,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | 7 | Preparation, AI results and form filling you can resume | 2, 3, 6 | Done |
 | 8 | Mobile, keyboard and accessibility pass | 1–7 | Done (8.3 screen-reader pass needs a person) |
 | 9 | Release, production check and cleanup | 1–8 | Blocked: release needs the owner (9.2, 9.3, 9.5) |
-| 10 | Public front page | 1, 3, 4 · F1 before release | Done locally (video waits on F1) |
+| 10 | Public front page | 1, 3, 4 · F1 before release | Done (gradient, no video) |
 | 11 | Startups: shared company database and discovery sources | 2, 4, 5 · decisions S1–S3 | Planned |
 | 12 | Startups: matching and discovery screen | 1, 6, 11 · S4 for all users | Planned |
 | 13 | Startups: contacts, outreach drafts and tracking | 7, 12 · S5 | Planned |
@@ -408,15 +408,16 @@ This is a marketing page, so it can be more expressive. The signed-in app keeps 
   - the reduced-motion final state;
   - the phone layout that stacks JOB / window / COMPASS;
   - the gradient fallback when the video can't load.
-- [!] **10.3 Video (decision F1).** The preview hot-links a MotionSites stock clip. Before release, either replace it with the owner's footage, or confirm the clip's licence allows production use and serve it from JobCompass's own hosting with a poster image. Phones load only metadata plus the poster. The video never blocks the first paint.
-  - Blocked on F1: no video ships. The hot-linked stock clip was removed; the gradient fallback shows. Needs owner footage or a confirmed licence served from our hosting.
+- [x] **10.3 Video (decision F1).** The preview hot-links a MotionSites stock clip. Before release, either replace it with the owner's footage, or confirm the clip's licence allows production use and serve it from JobCompass's own hosting with a poster image. Phones load only metadata plus the poster. The video never blocks the first paint.
+  - Closed (F1, 2026-11-30): gradient window, no video.
 - [x] **10.4 Sections:** search (links into `/discover` with the example query), why-it-fits, startups, and you-stay-in-control.
   - Done: search and you-stay-in-control sections kept, linking to /discover; the startups section and its nav link are removed until Phases 11–12; no live job count or invented stats.
   - Reuse the real Phase 3–4 search components as a read-only demo where practical. Example cards stay labelled "Example".
   - Hide the startups section until Phases 11–12 ship.
   - A live "open jobs" count only if it's cached and cheap, and it disappears when unavailable. No invented stats or testimonials.
 - [x] **10.5 Quality.** Title, description, Open Graph tags and favicon. LCP ≤ 2.5 s on a mid-range phone profile. No layout shift as fonts and video load. Visible keyboard focus, passing contrast, no console errors. Release only with the owner's OK, as in 9.3.
-- [ ] **10.6 Review fixes (2026-11-30).**
+- [x] **10.6 Review fixes (2026-11-30).**
+  - Done: phone wordmark rule fixed (`&{--fs:…}`), with a browser assertion of at least 60 px at 390 px; claims trimmed to what public accounts can use, in both the markup and the preview; Gaps column removed (the card is now two columns); "Signed-in / goes to Discover" check added. Browser suite 63/63.
   - `src/app/front-page.css` line 86: inside the `max-width:720px` media query, `:root{--fs:…}` becomes `&{--fs:…}`. The phone wordmark currently renders at half size. In the browser check, assert the `.hero` font size is at least 60 px at 390 px wide.
   - `src/components/front/front-page-markup.ts`: only claim what public accounts can use today. Apply the same copy to `docs/design/front-page-preview.html`.
     - "Know why it fits." Paragraph: "For you shows why a job matches your CV, using your CV and the listing's own words. A match explains overlap. It never pretends to predict an offer." Remove the Gaps column from the example card.
