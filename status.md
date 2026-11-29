@@ -257,6 +257,16 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - Verification: Docs only.
 - Carryover: Run the autopilot prompt. Order: 10.6 → 6.8 → 6.7 → release 1 → Phases 11–13 → release 2 → final status. Still the owner's: 2.6, 8.3, 9.5, S6.
 
+## 2026-11-30 — Phase 10.6 and Phase 6 (6.8, 6.7) — Review fixes and one My Jobs
+
+- State: Complete. 10.6 on `phase-10-front-page` (`a6c0a86`); 6.8 + 6.7 on `phase-6-legacy-actions` (`f75e944`), stacked on top.
+- Work:
+  - 10.6: phone wordmark keeps its size, front-page claims match what ships, signed-in `/` goes to Discover (tested).
+  - 6.8: My Jobs gains a Removed tab, the tracker's application link and follow-up date, "Track application" (starts a Preparing record, like the old library's Prepare), Quick Browse keys (↑/↓, `s` save, `x` skip; ignored while typing) and search on every tab (title, employer or place). "Add job by URL" never existed (that field was a URL filter).
+  - 6.7: `/saved`, `/jobs`, `/applications`, `/queue` (and `?state=`) redirect to My Jobs tabs, keeping query params. Old library, tracker list and queue view deleted; links point at My Jobs. Not carried over: the library's separate location box and status dropdown, and the queue's "Undo last decision" (Swipe still has undo).
+- Verification: `npm test` 225/225; lint, typecheck, build, `check:secrets` pass; `test:browser` 64/64 (browser checks rewritten for My Jobs, including the phone first-row position after laying Verdict/Order side by side), `test:workspace` 14/14, `test:filling` pass, `test:migration` pass.
+- Carryover: release 1.
+
 ## Entry format for later sessions
 
 ```markdown
