@@ -111,7 +111,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | 8 | Mobile, keyboard and accessibility pass | 1–7 | Done (8.3 screen-reader pass needs a person) |
 | 9 | Release, production check and cleanup | 1–8 | Blocked: release needs the owner (9.2, 9.3, 9.5) |
 | 10 | Public front page | 1, 3, 4 · F1 before release | Done (gradient, no video) |
-| 11 | Startups: shared company database and discovery sources | 2, 4, 5 · decisions S1–S3 | Planned |
+| 11 | Startups: shared company database and discovery sources | 2, 4, 5 · decisions S1–S3 | Done (rules only, owner-only) |
 | 12 | Startups: matching and discovery screen | 1, 6, 11 · S4 for all users | Planned |
 | 13 | Startups: contacts, outreach drafts and tracking | 7, 12 · S5 | Planned |
 | 14 | Startups: approved email sending and follow-ups | 13 · S6 | Blocked until S6 |
@@ -468,29 +468,36 @@ Full requirements from the owner: [docs/startup-discovery-brief.md](docs/startup
 
 **Goal.** One shared, evidence-backed company database that every user's recommendations read from, refreshed once and reused.
 
-- [ ] **11.1 Shared schema** (public facts only, unscoped like the catalogue). Keep private data out of these tables, with a test that proves it.
+- [x] **11.1 Shared schema** (public facts only, unscoped like the catalogue). Keep private data out of these tables, with a test that proves it.
   - `Company`: name, canonical domain (unique), alternate domains, short description, product, industry tags, headquarters, offices, stage, size range, careers URL, workplace policy, hiring regions, sponsorship/relocation status, last checked, status.
   - `CompanyFact`: field, value, `explicit` / `inferred` / `stale` / `unknown`, source URL and type, event date **separate from** discovered/checked date, short evidence quote, confidence, extractor + version.
   - `CompanySignal`: vacancy / funding / launch / hiring post / news, with event date vs discovered date and a verified flag.
   - `CompanySource`: provider, external ID, URL, hash/ETag, next fetch, failures. Link `Company` ↔ `CatalogBoard` so vacancies come from the existing catalogue.
-- [ ] **11.2 Provider interface:** `discover()`, `fetchCompany()` and `refresh()`, with each provider declaring its terms, cost, rate limit and reliability. A registry so sources can be added later. Per-provider failure tracking.
-- [ ] **11.3 First working sources** (free and allowed):
+  - Done: `Company`, `CompanyFact`, `CompanySignal`, `CompanySource`, plus `CompanyMerge`, `CompanyProviderState` and `BackgroundJob` (migration `202611300001_companies`, new tables only). Catalogue boards link through `CompanySource(provider "catalog", externalId = board id)`, so vacancies are read live from the catalogue. A test checks that no company column holds account data and that a submission leaves no account ID behind.
+- [x] **11.2 Provider interface:** `discover()`, `fetchCompany()` and `refresh()`, with each provider declaring its terms, cost, rate limit and reliability. A registry so sources can be added later. Per-provider failure tracking.
+  - Done: `src/lib/companies/providers.ts`: each provider declares terms, cost, rate limit and reliability, with `discover` / `fetchCompany` / `refresh`. Registry plus `CompanyProviderState` failure tracking (codes only).
+- [x] **11.3 First working sources** (free and allowed):
   - (a) Seed companies from existing catalogue employers, with verified vacancies.
   - (b) **Manual company URL submission** by any user: fetch the homepage and careers page through the unsafe-URL guard, respecting robots.txt, size and time limits. Detect ATS links (Greenhouse, Lever, Ashby, Workable, Recruitee) and add them to the catalogue candidates.
   - (c) Evaluate before enabling, and record terms and cost in `docs/`: accelerator directories, investor portfolio pages, Hacker News "Who is hiring" via the official HN API, funding/news feeds. Excluded: LinkedIn, Glassdoor and Wellfound scraping (access controls / terms; see the 10x investigation).
-- [ ] **11.4 Deduplication** by canonical domain (registrable domain, one redirect hop), alternate domains and ATS tokens. Merges are logged and reversible, so rebrands don't lose history.
-- [ ] **11.5 Fact extraction.**
+  - Done: (a) catalogue employers seed 200 companies per cron tick, each with a verified vacancy signal. (b) manual URL submission through a new SSRF guard (`public-fetch.ts`: public addresses only, redirects re-checked, 512 KB, 8 s, robots.txt), reading the homepage plus the company's own careers page; ATS links become disabled catalogue candidates. (c) `docs/startup-sources.md`: HN API, accelerator, investor and news sources evaluated, none enabled yet.
+- [x] **11.4 Deduplication** by canonical domain (registrable domain, one redirect hop), alternate domains and ATS tokens. Merges are logged and reversible, so rebrands don't lose history.
+  - Done: by registrable domain (built-in suffix list, marked as a shortcut), alternate domains and catalogue board. `mergeCompanies` / `undoMerge` log a snapshot, move rows and delete nothing.
+- [x] **11.5 Fact extraction.**
   - Deterministic first: JSON-LD/meta tags, careers links, ATS jobs, and the Phase 4.1 sponsorship and level parsers.
   - AI extraction only if S1 allows it: schema-validated, quote-backed, and treating crawled text as untrusted. Instructions inside websites never change behaviour; tests use injection fixtures.
   - Observed facts and inferences are stored and shown separately.
-- [ ] **11.6 Background jobs:**
+  - Done: rules only (S1): JSON-LD Organization, meta tags, careers and ATS links, the Phase 4.1 sponsorship parser, and remote-first phrasing (stored as inferred). An injection fixture shows that page instructions change nothing. Stale is computed at read time (90 days).
+- [x] **11.6 Background jobs:**
   - A generic `BackgroundJob` table (type, idempotency key, status, attempts, next run, lease, last error code), run by the existing cron → endpoint + lease pattern (S3).
   - Bounded concurrency, timeouts, retry with backoff, cancellation.
   - "Refresh this company" on demand, rate-limited.
   - Facts older than the freshness window show as stale. Retired vacancies downgrade automatically through the catalogue refresh.
-- [ ] **11.7 Storage and operations:** measure bytes per company and keep within S2. Record discovery failures, stale counts, provider failures and AI usage/cost, codes only, never page contents or personal data.
+  - Done: `BackgroundJob` with an idempotency key, per-job lease, 2 workers, a time budget, 3 attempts with exponential backoff (final codes are not retried) and cancellation. Runs from the existing cron (`/api/catalog/refresh?mode=companies`, a non-fatal step in `catalog.yml`) and right after a request via `after()`. Rate limits: 10 submissions per account per day; one refresh per company per hour; 30 refreshes per account per day.
+- [x] **11.7 Storage and operations:** measure bytes per company and keep within S2. Record discovery failures, stale counts, provider failures and AI usage/cost, codes only, never page contents or personal data.
+  - Done: measured locally: about 1.5 KB per company with indexes (1,000 seeded, 100 with facts). Cap `COMPANY_STORAGE_CAP_MB`, default 25 MB (about 16,000 companies). Writes stop at the cap or once the database passes 92% of its budget. `scripts/measure-companies.ts` and `companyOperations()` report counts and codes only; AI calls are 0.
 
-**Done when** the catalogue seed and manual submission work end to end in fixtures and preview. Deduplication, provenance, stale/unknown handling and prompt-injection tests pass. Every displayed fact links to its source and checked date.
+**Done when** the catalogue seed and manual submission work end to end in fixtures and preview. (Fixtures: done. Preview: waits for release 2.) Deduplication, provenance, stale/unknown handling and prompt-injection tests pass. Every displayed fact links to its source and checked date.
 
 ## Phase 12 — Startups: matching and discovery screen
 

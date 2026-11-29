@@ -19,7 +19,12 @@ export async function GET(req: Request) {
   )
     return Response.json({ error: "unauthorized" }, { status: 401 });
   try {
-    if (new URL(req.url).searchParams.get("mode") === "expand") {
+    const mode = new URL(req.url).searchParams.get("mode");
+    if (mode === "companies") {
+      const { companyTick } = await import("@/lib/companies/jobs");
+      return Response.json(await companyTick());
+    }
+    if (mode === "expand") {
       const { expandCatalog } = await import("@/lib/catalog-expansion");
       return Response.json(await expandCatalog());
     }

@@ -1,603 +1,779 @@
 generator client {
   provider = "prisma-client-js"
 }
+
 datasource db {
   provider = "postgresql"
-  url = env("DATABASE_URL")
+  url      = env("DATABASE_URL")
 }
+
 // Only public employer data is shared. Saved jobs, notes and applications stay
 // in the existing account-scoped Job tables.
 model CatalogBoard {
-  id String @id
-  platform String
-  token String
-  name String
-  enabled Boolean @default(true)
-  jobCount Int @default(0)
+  id               String       @id
+  platform         String
+  token            String
+  name             String
+  enabled          Boolean      @default(true)
+  jobCount         Int          @default(0)
   initialIndexedAt DateTime?
-  lastSuccessAt DateTime?
-  lastAttemptAt DateTime?
-  nextFetchAt DateTime @default(now())
-  etag String?
-  modified String?
-  failures Int @default(0)
-  error String?
-  jobs CatalogJob[]
-  @@index([enabled,nextFetchAt])
+  lastSuccessAt    DateTime?
+  lastAttemptAt    DateTime?
+  nextFetchAt      DateTime     @default(now())
+  etag             String?
+  modified         String?
+  failures         Int          @default(0)
+  error            String?
+  jobs             CatalogJob[]
+
+  @@index([enabled, nextFetchAt])
 }
+
 model CatalogJob {
-  id String @id
-  boardId String
-  board CatalogBoard @relation(fields:[boardId], references:[id], onDelete:Cascade)
-  providerId String @unique
-  title String
-  employer String
-  location String?
-  country String?
-  remote Boolean?
-  employmentType String?
-  department String?
-  description String?
-  salaryText String?
-  sourceUrl String
-  applyUrl String
-  publishedAt DateTime?
-  firstSeen DateTime @default(now())
-  lastChangedAt DateTime @default(now())
-  discoveredAfterBaseline Boolean @default(false)
-  active Boolean @default(true)
-  hash String
+  id                      String       @id
+  boardId                 String
+  board                   CatalogBoard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  providerId              String       @unique
+  title                   String
+  employer                String
+  location                String?
+  country                 String?
+  remote                  Boolean?
+  employmentType          String?
+  department              String?
+  description             String?
+  salaryText              String?
+  sourceUrl               String
+  applyUrl                String
+  publishedAt             DateTime?
+  firstSeen               DateTime     @default(now())
+  lastChangedAt           DateTime     @default(now())
+  discoveredAfterBaseline Boolean      @default(false)
+  active                  Boolean      @default(true)
+  hash                    String
   // No longer populated: text is derived from the columns (src/lib/catalog-text.ts).
-  searchText String @default("")
-  skillKeys String[] @default([])
-  skillKeysVersion Int @default(0)
-  skillKeysHash String?
+  searchText              String       @default("")
+  skillKeys               String[]     @default([])
+  skillKeysVersion        Int          @default(0)
+  skillKeysHash           String?
   // Facts worked out from the listing text by src/lib/job-facets.ts (no AI).
   // Null or "unknown" means the listing does not state it.
-  experienceLevel String?
-  yearsMin Int?
-  yearsMax Int?
-  workplace String?
-  remoteRegion String?
-  salaryMin Float?
-  salaryMax Float?
-  salaryCurrency String?
-  salaryPeriod String?
-  sponsorship String?
-  sponsorshipEvidence String?
-  languages String[] @default([])
-  education String?
-  jobFunction String?
-  facetsVersion Int @default(0)
-  facetsHash String?
-  @@index([active,publishedAt])
-  @@index([active,firstSeen])
-  @@index([boardId,active])
+  experienceLevel         String?
+  yearsMin                Int?
+  yearsMax                Int?
+  workplace               String?
+  remoteRegion            String?
+  salaryMin               Float?
+  salaryMax               Float?
+  salaryCurrency          String?
+  salaryPeriod            String?
+  sponsorship             String?
+  sponsorshipEvidence     String?
+  languages               String[]     @default([])
+  education               String?
+  jobFunction             String?
+  facetsVersion           Int          @default(0)
+  facetsHash              String?
+
+  @@index([active, publishedAt])
+  @@index([active, firstSeen])
+  @@index([boardId, active])
   @@index([employer])
 }
+
 model CatalogSync {
-  id String @id
-  leaseUntil DateTime @default(now())
-  nextRunAt DateTime @default(now())
-  startedAt DateTime?
+  id         String    @id
+  leaseUntil DateTime  @default(now())
+  nextRunAt  DateTime  @default(now())
+  startedAt  DateTime?
   finishedAt DateTime?
 }
+
 model MatchPreferences {
-  workspaceId String @id
-  values Json
-  revision Int @default(1)
-  updatedAt DateTime @updatedAt
+  workspaceId String   @id
+  values      Json
+  revision    Int      @default(1)
+  updatedAt   DateTime @updatedAt
 }
+
 model CandidateProfile {
-  workspaceId String @id
-  values Json
+  workspaceId   String   @id
+  values        Json
   confirmations Json
-  revision Int @default(1)
-  updatedAt DateTime @updatedAt
+  revision      Int      @default(1)
+  updatedAt     DateTime @updatedAt
 }
+
 model ApplicationAnswer {
-  id String @id @default(cuid())
-  workspaceId String
-  question String
+  id           String    @id @default(cuid())
+  workspaceId  String
+  question     String
   canonicalKey String
-  aliases String[] @default([])
-  category String
-  answer String
-  country String?
-  company String?
-  catalogId String?
-  reusable Boolean @default(true)
-  sourceHash String?
-  verifiedAt DateTime
-  expiresAt DateTime?
-  revision Int @default(1)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  @@unique([workspaceId,id])
-  @@index([workspaceId,canonicalKey])
-  @@index([workspaceId,updatedAt])
+  aliases      String[]  @default([])
+  category     String
+  answer       String
+  country      String?
+  company      String?
+  catalogId    String?
+  reusable     Boolean   @default(true)
+  sourceHash   String?
+  verifiedAt   DateTime
+  expiresAt    DateTime?
+  revision     Int       @default(1)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, canonicalKey])
+  @@index([workspaceId, updatedAt])
 }
+
 model ApplicationQuestion {
-  id String @id @default(cuid())
+  id          String   @id @default(cuid())
   workspaceId String
   fingerprint String
-  question String
-  country String?
-  company String?
-  catalogId String?
-  state String @default("open")
-  answerId String?
-  revision Int @default(1)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  @@unique([workspaceId,fingerprint])
-  @@unique([workspaceId,id])
-  @@index([workspaceId,state,updatedAt])
+  question    String
+  country     String?
+  company     String?
+  catalogId   String?
+  state       String   @default("open")
+  answerId    String?
+  revision    Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, fingerprint])
+  @@unique([workspaceId, id])
+  @@index([workspaceId, state, updatedAt])
 }
+
 model MatchDecision {
-  id String @id @default(cuid())
+  id          String   @id @default(cuid())
   workspaceId String
-  catalogId String
-  providerId String
-  applyUrl String
-  state String
-  reason String?
-  priority Int @default(0)
-  revision Int @default(1)
-  snapshot Json
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  @@unique([workspaceId,catalogId])
-  @@index([workspaceId,state,priority,createdAt])
-  @@index([workspaceId,applyUrl])
+  catalogId   String
+  providerId  String
+  applyUrl    String
+  state       String
+  reason      String?
+  priority    Int      @default(0)
+  revision    Int      @default(1)
+  snapshot    Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, catalogId])
+  @@index([workspaceId, state, priority, createdAt])
+  @@index([workspaceId, applyUrl])
 }
+
 model MatchAction {
-  id String @id
-  workspaceId String
-  decisionId String
-  previous Json
+  id            String    @id
+  workspaceId   String
+  decisionId    String
+  previous      Json
   afterRevision Int
-  undoneAt DateTime?
-  createdAt DateTime @default(now())
-  @@index([workspaceId,createdAt])
+  undoneAt      DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
 }
+
 model Profile {
-  workspaceId String @default("local")
-  id String @id @default("owner")
-  skills String[] @default([])
-  titles String[] @default([])
-  locations String[] @default([])
-  excluded String[] @default([])
-  years Float?
-  arrangement String @default("any")
-  aliases Json @default("{}")
-  cvText String @default("")
-  updatedAt DateTime @updatedAt
-  @@unique([workspaceId,id])
+  workspaceId String   @default("local")
+  id          String   @id @default("owner")
+  skills      String[] @default([])
+  titles      String[] @default([])
+  locations   String[] @default([])
+  excluded    String[] @default([])
+  years       Float?
+  arrangement String   @default("any")
+  aliases     Json     @default("{}")
+  cvText      String   @default("")
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, id])
   @@index([workspaceId])
 }
+
 model Settings {
-  workspaceId String @default("local")
-  id String @id @default("owner")
-  allowance Int @default(200)
-  budget Int @default(180)
-  dailyCap Int @default(6)
-  timezone String @default("Asia/Kuala_Lumpur")
-  cacheHours Int @default(12)
-  cycleStart DateTime
-  cycleEnd DateTime
-  adjustment Int @default(0)
-  providerPaused Boolean @default(false)
-  @@unique([workspaceId,id])
+  workspaceId    String   @default("local")
+  id             String   @id @default("owner")
+  allowance      Int      @default(200)
+  budget         Int      @default(180)
+  dailyCap       Int      @default(6)
+  timezone       String   @default("Asia/Kuala_Lumpur")
+  cacheHours     Int      @default(12)
+  cycleStart     DateTime
+  cycleEnd       DateTime
+  adjustment     Int      @default(0)
+  providerPaused Boolean  @default(false)
+
+  @@unique([workspaceId, id])
   @@index([workspaceId])
 }
+
 model Job {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
-  title String
-  employer String
-  location String?
-  country String?
-  description String?
-  remote Boolean?
-  employmentType String?
-  salaryMin Float?
-  salaryMax Float?
-  salaryCurrency String?
-  salaryPeriod String?
-  salaryText String?
-  qualifications String[] @default([])
-  publishedAt DateTime?
-  firstSeen DateTime @default(now())
-  lastFetched DateTime @default(now())
-  hidden Boolean @default(false)
-  skippedAt DateTime?
-  seniority String?
-  workArrangement String?
-  industry String?
-  metadataProvenance Json @default("{}")
+  workspaceId        String         @default("local")
+  id                 String         @id @default(cuid())
+  title              String
+  employer           String
+  location           String?
+  country            String?
+  description        String?
+  remote             Boolean?
+  employmentType     String?
+  salaryMin          Float?
+  salaryMax          Float?
+  salaryCurrency     String?
+  salaryPeriod       String?
+  salaryText         String?
+  qualifications     String[]       @default([])
+  publishedAt        DateTime?
+  firstSeen          DateTime       @default(now())
+  lastFetched        DateTime       @default(now())
+  hidden             Boolean        @default(false)
+  skippedAt          DateTime?
+  seniority          String?
+  workArrangement    String?
+  industry           String?
+  metadataProvenance Json           @default("{}")
   relatedFingerprint String
-  sources JobSource[]
-  runs SearchRunJob[]
-  saved SavedJob?
-  application Application?
-  generations AiGeneration[]
+  sources            JobSource[]
+  runs               SearchRunJob[]
+  saved              SavedJob?
+  application        Application?
+  generations        AiGeneration[]
+
+  @@unique([workspaceId, id])
   @@index([lastFetched])
   @@index([country, remote, hidden])
   @@index([relatedFingerprint])
   @@index([hidden, skippedAt, lastFetched])
   @@index([employmentType, publishedAt])
   @@index([employer])
-  @@unique([workspaceId,id])
   @@index([workspaceId])
 }
+
 model JobSource {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
-  jobId String
-  job Job @relation(fields:[workspaceId,jobId],references:[workspaceId,id], onDelete:Cascade)
-  providerId String
-  publisher String?
-  sourceUrl String?
-  applyLinks Json
-  primaryUrl String?
-  fetchedAt DateTime @default(now())
+  workspaceId String   @default("local")
+  id          String   @id @default(cuid())
+  jobId       String
+  job         Job      @relation(fields: [workspaceId, jobId], references: [workspaceId, id], onDelete: Cascade)
+  providerId  String
+  publisher   String?
+  sourceUrl   String?
+  applyLinks  Json
+  primaryUrl  String?
+  fetchedAt   DateTime @default(now())
+
+  @@unique([workspaceId, providerId])
+  @@unique([workspaceId, id])
   @@index([primaryUrl])
-  @@unique([workspaceId,providerId])
-  @@unique([workspaceId,id])
   @@index([workspaceId])
 }
+
 model SearchDefinition {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
-  name String
-  input Json
-  createdAt DateTime @default(now())
-  @@unique([workspaceId,id])
+  workspaceId String   @default("local")
+  id          String   @id @default(cuid())
+  name        String
+  input       Json
+  createdAt   DateTime @default(now())
+
+  @@unique([workspaceId, id])
   @@index([workspaceId])
 }
+
 model SearchRun {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
+  workspaceId String             @default("local")
+  id          String             @id @default(cuid())
   fingerprint String
-  input Json
-  nextCursor String?
-  fetchedAt DateTime @default(now())
-  expiresAt DateTime
-  jobs SearchRunJob[]
-  ledgers ApiRequestLedger[]
-  intents FetchIntent[]
+  input       Json
+  nextCursor  String?
+  fetchedAt   DateTime           @default(now())
+  expiresAt   DateTime
+  jobs        SearchRunJob[]
+  ledgers     ApiRequestLedger[]
+  intents     FetchIntent[]
+
+  @@unique([workspaceId, id])
   @@index([fingerprint, expiresAt])
-  @@unique([workspaceId,id])
   @@index([workspaceId])
 }
+
 model SearchRunJob {
-  workspaceId String @default("local")
-  runId String
-  jobId String
-  run SearchRun @relation(fields:[workspaceId,runId],references:[workspaceId,id],onDelete:Cascade)
-  job Job @relation(fields:[workspaceId,jobId],references:[workspaceId,id],onDelete:Cascade)
-  @@id([runId,jobId])
+  workspaceId String    @default("local")
+  runId       String
+  jobId       String
+  run         SearchRun @relation(fields: [workspaceId, runId], references: [workspaceId, id], onDelete: Cascade)
+  job         Job       @relation(fields: [workspaceId, jobId], references: [workspaceId, id], onDelete: Cascade)
+
+  @@id([runId, jobId])
   @@index([jobId])
   @@index([workspaceId])
 }
+
 model ApiRequestLedger {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
-  fingerprint String
-  cycleId String
-  dayKey String
-  units Int @default(1)
-  state String @default("reserved")
-  createdAt DateTime @default(now())
-  dispatchedAt DateTime?
-  completedAt DateTime?
+  workspaceId    String        @default("local")
+  id             String        @id @default(cuid())
+  fingerprint    String
+  cycleId        String
+  dayKey         String
+  units          Int           @default(1)
+  state          String        @default("reserved")
+  createdAt      DateTime      @default(now())
+  dispatchedAt   DateTime?
+  completedAt    DateTime?
   providerStatus Int?
-  errorCategory String?
-  runId String?
-  run SearchRun? @relation(fields:[workspaceId,runId],references:[workspaceId,id])
-  intents FetchIntent[]
-  @@index([cycleId,state])
-  @@index([dayKey,state])
-  @@index([fingerprint,state])
-  @@unique([workspaceId,id])
+  errorCategory  String?
+  runId          String?
+  run            SearchRun?    @relation(fields: [workspaceId, runId], references: [workspaceId, id])
+  intents        FetchIntent[]
+
+  @@unique([workspaceId, id])
+  @@index([cycleId, state])
+  @@index([dayKey, state])
+  @@index([fingerprint, state])
   @@index([workspaceId])
 }
+
 model FetchIntent {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
-  key String
+  workspaceId String            @default("local")
+  id          String            @id @default(cuid())
+  key         String
   fingerprint String
-  ledgerId String?
-  ledger ApiRequestLedger? @relation(fields:[workspaceId,ledgerId],references:[workspaceId,id])
-  runId String?
-  run SearchRun? @relation(fields:[workspaceId,runId],references:[workspaceId,id])
-  createdAt DateTime @default(now())
-  @@unique([workspaceId,key])
-  @@unique([workspaceId,id])
+  ledgerId    String?
+  ledger      ApiRequestLedger? @relation(fields: [workspaceId, ledgerId], references: [workspaceId, id])
+  runId       String?
+  run         SearchRun?        @relation(fields: [workspaceId, runId], references: [workspaceId, id])
+  createdAt   DateTime          @default(now())
+
+  @@unique([workspaceId, key])
+  @@unique([workspaceId, id])
   @@index([workspaceId])
 }
+
 model SavedJob {
-  workspaceId String @default("local")
-  jobId String @id
-  job Job @relation(fields:[workspaceId,jobId],references:[workspaceId,id],onDelete:Cascade)
-  notes String @default("")
-  tags String[] @default([])
-  createdAt DateTime @default(now())
+  workspaceId String   @default("local")
+  jobId       String   @id
+  job         Job      @relation(fields: [workspaceId, jobId], references: [workspaceId, id], onDelete: Cascade)
+  notes       String   @default("")
+  tags        String[] @default([])
+  createdAt   DateTime @default(now())
+
+  @@unique([workspaceId, jobId])
   @@index([workspaceId])
-  @@unique([workspaceId,jobId])
 }
+
 model Application {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
-  jobId String @unique
-  job Job @relation(fields:[workspaceId,jobId],references:[workspaceId,id],onDelete:Cascade)
-  status String @default("Saved")
-  preparationState String @default("not_started")
-  notes String @default("")
-  url String?
-  appliedAt DateTime?
-  followUpAt DateTime?
-  updatedAt DateTime @updatedAt
-  events ApplicationEvent[]
-  attempts ApplicationAttempt[]
+  workspaceId      String               @default("local")
+  id               String               @id @default(cuid())
+  jobId            String               @unique
+  job              Job                  @relation(fields: [workspaceId, jobId], references: [workspaceId, id], onDelete: Cascade)
+  status           String               @default("Saved")
+  preparationState String               @default("not_started")
+  notes            String               @default("")
+  url              String?
+  appliedAt        DateTime?
+  followUpAt       DateTime?
+  updatedAt        DateTime             @updatedAt
+  events           ApplicationEvent[]
+  attempts         ApplicationAttempt[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, jobId])
   @@index([status])
-  @@unique([workspaceId,id])
   @@index([workspaceId])
-  @@unique([workspaceId,jobId])
 }
+
 model ApplicationEvent {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
+  workspaceId   String      @default("local")
+  id            String      @id @default(cuid())
   applicationId String
-  application Application @relation(fields:[workspaceId,applicationId],references:[workspaceId,id],onDelete:Cascade)
-  status String
-  kind String @default("status")
-  message String?
-  evidence Json?
-  createdAt DateTime @default(now())
-  @@unique([workspaceId,id])
+  application   Application @relation(fields: [workspaceId, applicationId], references: [workspaceId, id], onDelete: Cascade)
+  status        String
+  kind          String      @default("status")
+  message       String?
+  evidence      Json?
+  createdAt     DateTime    @default(now())
+
+  @@unique([workspaceId, id])
   @@index([workspaceId])
 }
 
 model ProfileVersion {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
-  facts Json
-  createdAt DateTime @default(now())
+  workspaceId String         @default("local")
+  id          String         @id @default(cuid())
+  facts       Json
+  createdAt   DateTime       @default(now())
   generations AiGeneration[]
-  @@unique([workspaceId,id])
+
+  @@unique([workspaceId, id])
   @@index([workspaceId])
 }
 
 model ResumeAsset {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
-  name String
-  bytes Bytes
-  sha256 String
-  text String
-  isDefault Boolean @default(false)
-  createdAt DateTime @default(now())
-  @@unique([workspaceId,id])
+  workspaceId String   @default("local")
+  id          String   @id @default(cuid())
+  name        String
+  bytes       Bytes
+  sha256      String
+  text        String
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@unique([workspaceId, id])
   @@index([workspaceId])
 }
 
 model AiConnection {
-  workspaceId String @id @default("local")
-  provider String
-  model String
+  workspaceId   String   @id @default("local")
+  provider      String
+  model         String
   keyCiphertext String
-  updatedAt DateTime @updatedAt
+  updatedAt     DateTime @updatedAt
 }
 
 model AiReview {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
-  requestKey String
-  fingerprint String
-  provider String
-  model String
-  jobSnapshot Json
-  resumeSnapshot String
-  state String @default("pending")
-  error String?
-  report Json?
+  workspaceId     String      @default("local")
+  id              String      @id @default(cuid())
+  requestKey      String
+  fingerprint     String
+  provider        String
+  model           String
+  jobSnapshot     Json
+  resumeSnapshot  String
+  state           String      @default("pending")
+  error           String?
+  report          Json?
   // "Should I apply?" verdict produced with the review (see src/lib/apply-verdict.ts).
-  verdict Json?
+  verdict         Json?
   verdictDecision String?
-  verdictScore Float?
-  checks Json
-  inputTokens Int?
-  outputTokens Int?
-  createdAt DateTime @default(now())
-  completedAt DateTime?
-  cvDrafts AiCvDraft[]
-  @@unique([workspaceId,requestKey])
-  @@unique([workspaceId,id])
-  @@index([workspaceId,createdAt])
+  verdictScore    Float?
+  checks          Json
+  inputTokens     Int?
+  outputTokens    Int?
+  createdAt       DateTime    @default(now())
+  completedAt     DateTime?
+  cvDrafts        AiCvDraft[]
+
+  @@unique([workspaceId, requestKey])
+  @@unique([workspaceId, id])
+  @@index([workspaceId, createdAt])
 }
+
 model AiCvDraft {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
-  reviewId String
-  review AiReview @relation(fields:[workspaceId,reviewId],references:[workspaceId,id],onDelete:Cascade)
-  requestKey String
-  fingerprint String
-  provider String
-  model String
-  state String @default("pending")
-  error String?
-  document Json?
-  content String?
-  revision Int @default(1)
+  workspaceId  String    @default("local")
+  id           String    @id @default(cuid())
+  reviewId     String
+  review       AiReview  @relation(fields: [workspaceId, reviewId], references: [workspaceId, id], onDelete: Cascade)
+  requestKey   String
+  fingerprint  String
+  provider     String
+  model        String
+  state        String    @default("pending")
+  error        String?
+  document     Json?
+  content      String?
+  revision     Int       @default(1)
   approvedHash String?
-  inputTokens Int?
+  inputTokens  Int?
   outputTokens Int?
-  createdAt DateTime @default(now())
-  completedAt DateTime?
-  updatedAt DateTime @updatedAt
-  @@unique([workspaceId,requestKey])
-  @@unique([workspaceId,id])
-  @@index([workspaceId,reviewId,createdAt])
+  createdAt    DateTime  @default(now())
+  completedAt  DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([workspaceId, requestKey])
+  @@unique([workspaceId, id])
+  @@index([workspaceId, reviewId, createdAt])
 }
+
 model AiGeneration {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
-  requestKey String
-  fingerprint String
-  jobId String
-  job Job @relation(fields:[workspaceId,jobId],references:[workspaceId,id],onDelete:Cascade)
-  profileVersionId String
-  profileVersion ProfileVersion @relation(fields:[workspaceId,profileVersionId],references:[workspaceId,id])
-  jobSnapshot Json
-  settings Json
-  state String @default("pending")
-  error String?
-  analysis Json?
+  workspaceId          String          @default("local")
+  id                   String          @id @default(cuid())
+  requestKey           String
+  fingerprint          String
+  jobId                String
+  job                  Job             @relation(fields: [workspaceId, jobId], references: [workspaceId, id], onDelete: Cascade)
+  profileVersionId     String
+  profileVersion       ProfileVersion  @relation(fields: [workspaceId, profileVersionId], references: [workspaceId, id])
+  jobSnapshot          Json
+  settings             Json
+  state                String          @default("pending")
+  error                String?
+  analysis             Json?
   estimatedInputTokens Int
-  maxOutputTokens Int
-  inputTokens Int?
-  outputTokens Int?
-  estimatedCost Float?
-  actualCost Float?
-  createdAt DateTime @default(now())
-  completedAt DateTime?
-  drafts DocumentDraft[]
-  @@index([jobId,createdAt])
-  @@index([state,createdAt])
-  @@unique([workspaceId,requestKey])
-  @@unique([workspaceId,fingerprint])
-  @@unique([workspaceId,id])
+  maxOutputTokens      Int
+  inputTokens          Int?
+  outputTokens         Int?
+  estimatedCost        Float?
+  actualCost           Float?
+  createdAt            DateTime        @default(now())
+  completedAt          DateTime?
+  drafts               DocumentDraft[]
+
+  @@unique([workspaceId, requestKey])
+  @@unique([workspaceId, fingerprint])
+  @@unique([workspaceId, id])
+  @@index([jobId, createdAt])
+  @@index([state, createdAt])
   @@index([workspaceId])
 }
 
 model DocumentDraft {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
+  workspaceId  String       @default("local")
+  id           String       @id @default(cuid())
   generationId String
-  generation AiGeneration @relation(fields:[workspaceId,generationId],references:[workspaceId,id],onDelete:Cascade)
-  kind String
-  content String
-  citations Json
-  revision Int @default(1)
+  generation   AiGeneration @relation(fields: [workspaceId, generationId], references: [workspaceId, id], onDelete: Cascade)
+  kind         String
+  content      String
+  citations    Json
+  revision     Int          @default(1)
   approvedHash String?
-  approvedAt DateTime?
-  updatedAt DateTime @updatedAt
-  @@unique([generationId,kind])
-  @@unique([workspaceId,id])
+  approvedAt   DateTime?
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([generationId, kind])
+  @@unique([workspaceId, id])
   @@index([workspaceId])
 }
 
 model ApplicationAttempt {
-  workspaceId String @default("local")
-  id String @id @default(cuid())
+  workspaceId   String      @default("local")
+  id            String      @id @default(cuid())
   applicationId String
-  application Application @relation(fields:[workspaceId,applicationId],references:[workspaceId,id],onDelete:Cascade)
-  targetUrl String
-  state String @default("ready")
-  snapshot Json
-  grantHash String @unique
-  expiresAt DateTime
-  revokedAt DateTime?
-  evidence Json?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  @@index([applicationId,createdAt])
-  @@unique([workspaceId,id])
+  application   Application @relation(fields: [workspaceId, applicationId], references: [workspaceId, id], onDelete: Cascade)
+  targetUrl     String
+  state         String      @default("ready")
+  snapshot      Json
+  grantHash     String      @unique
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  evidence      Json?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([workspaceId, id])
+  @@index([applicationId, createdAt])
   @@index([workspaceId])
 }
 
 model User {
-  id String @id
-  name String
-  email String @unique
-  emailVerified Boolean @default(false)
-  image String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  sessions Session[]
-  accounts Account[]
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
 }
 
 model Session {
-  id String @id
+  id        String   @id
   expiresAt DateTime
-  token String @unique
+  token     String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   ipAddress String?
   userAgent String?
-  userId String
-  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
 }
 
 model Account {
-  id String @id
-  accountId String
-  providerId String
-  userId String
-  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
-  accessToken String?
-  refreshToken String?
-  idToken String?
-  accessTokenExpiresAt DateTime?
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
   refreshTokenExpiresAt DateTime?
-  scope String?
-  password String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
   @@index([userId])
 }
 
 model Verification {
-  id String @id
+  id         String   @id
   identifier String
-  value String
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
   @@index([identifier])
 }
 
 model RateLimit {
-  id String @id @default(cuid())
-  key String @unique
-  count Int
+  id          String @id @default(cuid())
+  key         String @unique
+  count       Int
   lastRequest BigInt
 }
 
 model ApplicationFillSession {
- id String @id @default(cuid())
- workspaceId String
- catalogId String
- targetUrl String
- resumeAssetId String
- resumeHash String
- profileRevision Int
- country String
- grantHash String @unique
- state String @default("ready")
- scanHash String?
- scan Json?
- report Json?
- revision Int @default(1)
- expiresAt DateTime
- revokedAt DateTime?
- createdAt DateTime @default(now())
- updatedAt DateTime @updatedAt
- @@unique([workspaceId,id])
- @@index([workspaceId,catalogId,createdAt])
+  id              String    @id @default(cuid())
+  workspaceId     String
+  catalogId       String
+  targetUrl       String
+  resumeAssetId   String
+  resumeHash      String
+  profileRevision Int
+  country         String
+  grantHash       String    @unique
+  state           String    @default("ready")
+  scanHash        String?
+  scan            Json?
+  report          Json?
+  revision        Int       @default(1)
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, catalogId, createdAt])
 }
+
 // A Discover search the person saved (Phase 4.8). Private to the account.
 model SavedSearch {
-  id String @id @default(cuid())
-  workspaceId String
-  name String
-  query String
+  id           String   @id @default(cuid())
+  workspaceId  String
+  name         String
+  query        String
   lastViewedAt DateTime @default(now())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  @@index([workspaceId,updatedAt])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([workspaceId, updatedAt])
+}
+
+// Phase 11: shared, public company facts. Unscoped like the catalogue; no
+// account data is ever stored in these tables (tests/companies.test.ts).
+model Company {
+  id            String          @id @default(cuid())
+  name          String
+  domain        String?         @unique
+  altDomains    String[]        @default([])
+  description   String?
+  product       String?
+  industries    String[]        @default([])
+  headquarters  String?
+  offices       String[]        @default([])
+  stage         String?
+  sizeRange     String?
+  careersUrl    String?
+  workplace     String?
+  hiringRegions String[]        @default([])
+  sponsorship   String?
+  relocation    String?
+  status        String          @default("active")
+  mergedIntoId  String?
+  lastCheckedAt DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  facts         CompanyFact[]
+  signals       CompanySignal[]
+  sources       CompanySource[]
+
+  @@index([status, name])
+}
+
+model CompanyFact {
+  id         String    @id @default(cuid())
+  companyId  String
+  company    Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  field      String
+  value      String
+  basis      String
+  sourceUrl  String
+  sourceType String
+  eventAt    DateTime?
+  checkedAt  DateTime  @default(now())
+  quote      String?
+  confidence Float
+  extractor  String
+  version    Int
+
+  @@unique([companyId, field, sourceUrl])
+}
+
+model CompanySignal {
+  id           String    @id @default(cuid())
+  companyId    String
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  kind         String
+  title        String
+  url          String
+  eventAt      DateTime?
+  discoveredAt DateTime  @default(now())
+  verified     Boolean   @default(false)
+
+  @@unique([companyId, kind, url])
+}
+
+model CompanySource {
+  id            String    @id @default(cuid())
+  companyId     String?
+  company       Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  provider      String
+  externalId    String
+  url           String
+  hash          String?
+  etag          String?
+  nextFetchAt   DateTime  @default(now())
+  lastCheckedAt DateTime?
+  failures      Int       @default(0)
+  error         String?
+
+  @@unique([provider, externalId])
+  @@index([companyId])
+}
+
+model CompanyMerge {
+  id        String    @id @default(cuid())
+  fromId    String
+  intoId    String
+  reason    String
+  snapshot  Json
+  createdAt DateTime  @default(now())
+  undoneAt  DateTime?
+
+  @@index([fromId])
+}
+
+model CompanyProviderState {
+  provider      String    @id
+  failures      Int       @default(0)
+  lastErrorCode String?
+  lastSuccessAt DateTime?
+  lastFailureAt DateTime?
+}
+
+// Generic background work run by the existing cron + lease (S3).
+model BackgroundJob {
+  id         String    @id @default(cuid())
+  type       String
+  key        String    @unique
+  payload    Json
+  requester  String?
+  status     String    @default("queued")
+  attempts   Int       @default(0)
+  nextRunAt  DateTime  @default(now())
+  leaseUntil DateTime?
+  lastError  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([status, nextRunAt])
+  @@index([requester, createdAt])
 }

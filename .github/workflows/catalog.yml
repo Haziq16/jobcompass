@@ -35,4 +35,9 @@ jobs:
           const growth = await fetch(url, {headers: {Authorization: `Bearer ${secret}`}, redirect: 'error', signal: AbortSignal.timeout(180000)});
           if (!growth.ok) throw new Error(`Catalogue expansion HTTP ${growth.status}`);
           console.log(JSON.stringify(await growth.json()));
+          // Startup company work (Phase 11) shares this run and its lease pattern.
+          // Not fatal: the job catalogue refresh above is what this run guards.
+          url.searchParams.set('mode', 'companies');
+          const companies = await fetch(url, {headers: {Authorization: `Bearer ${secret}`}, redirect: 'error', signal: AbortSignal.timeout(180000)});
+          console.log(JSON.stringify({companies: companies.status, ...(companies.ok ? await companies.json() : {})}));
           NODE
