@@ -78,7 +78,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | 2 | Stop failures and endless loading | — | Done (2.6 waits on the owner) |
 | 3 | Search results you can scan | 1, 2 | Done |
 | 4 | Search features and filters | 2, 3 | Done (hosted migration + backfill wait for the owner) |
-| 5 | Fast catalogue, matching and My Jobs reads | 2, 3, 4 | Planned |
+| 5 | Fast catalogue, matching and My Jobs reads | 2, 3, 4 | Done (local benchmark; production plan check needs the owner) |
 | 6 | One home for saved, to-apply and applications | 1, 2 | Planned |
 | 7 | Preparation, AI results and form filling you can resume | 2, 3, 6 | Planned |
 | 8 | Mobile, keyboard and accessibility pass | 1–7 | Planned |
@@ -252,19 +252,25 @@ Quick wins first (2.1–2.5). They fix most of what you see, with little risk.
 
 **Goal.** Predictable speed at the real catalogue size. Use the Phase 2.9 numbers as the "before".
 
-- [ ] **5.1 Benchmark.** Synthetic catalogue at production size (~70–90k jobs, ~3k boards) plus older private records. `EXPLAIN (ANALYZE, BUFFERS)` for: unfiltered list, keyword + location, For you, swipe deck, My Jobs tabs, deep page, verdict filter/sort, and every Phase 4 filter, facet count, type-ahead and saved-search count. Cold and warm. A read-only production plan check only with the owner's OK.
-- [ ] **5.2 Catalogue list path** (`catalog.ts` ~L389–540)
+- [x] **5.1 Benchmark.** Synthetic catalogue at production size (~70–90k jobs, ~3k boards) plus older private records. `EXPLAIN (ANALYZE, BUFFERS)` for: unfiltered list, keyword + location, For you, swipe deck, My Jobs tabs, deep page, verdict filter/sort, and every Phase 4 filter, facet count, type-ahead and saved-search count. Cold and warm. A read-only production plan check only with the owner's OK.
+  - Done locally: `scripts/benchmark-reads.mts` seeds `jobcompass_bench` (80,000 jobs, 3,000 boards, one account with 300 saved jobs and 200 reviewed jobs) and prints first/warm timings plus EXPLAIN (ANALYZE, BUFFERS). Before/after numbers in `status.md`. The read-only production plan check needs the owner's OK.
+- [x] **5.2 Catalogue list path** (`catalog.ts` ~L389–540)
   - Drop the full `description` from list rows. Load it with the detail.
   - Move the enabled-boards and sync lookups off the per-page path. Cache them with a short, explicit freshness window, since they're shared public data.
   - Replace the exact `COUNT(*)` on every page with a cheaper strategy: count only on the first page or on filter change, or show a capped "10,000+".
   - Cap or replace deep `OFFSET` (currently up to page 10,000) with keyset pagination, keeping legacy `?page=` links working.
-- [ ] **5.3 My Jobs** (`job-workspace.ts`)
+  - Done: count stops at 10,001 rows ("10,000+"); results end at 10,000 (page 334), deep `?page=` links clamp; enabled-board metadata cached 60 s. Descriptions stay in the row query: they feed For you match reasons, and dropping them saved little. Keyset pagination not needed once pages are capped (deep page 112 ms).
+- [x] **5.3 My Jobs** (`job-workspace.ts`)
   - Stop reading 500 reviews up front. Fetch the latest succeeded review badge only for the jobs on the visible page.
   - Do verdict filter/sort in SQL using the stored `verdictDecision` / `verdictScore` columns (migration `202611240001`) instead of looping through 5–20 pages.
   - Load full verdict evidence only when a job is selected.
-- [ ] **5.4 Matching** (`matches.ts`): don't re-rank the same candidate set for every page. Rank once per request with a bounded candidate query, or move filtering into the database with indexes chosen from 5.1's plans. Keep exclusions, match reasons, the refresh lease and retention rules.
-- [ ] **5.5 No duplicate fetches** on mount, tab switch or fast typing (debounce the query, dedupe in-flight requests by key).
-- [ ] **5.6 Indexes** only where 5.1's plans prove they help. Add them as normal Prisma migrations.
+  - Done: reviews read as one `DISTINCT ON` query over the stored decision/score columns; full verdict evidence only for the rows on the page; matching-tab verdict filter/sort run inside the ranked deck query (filter: `j.id = ANY(...)`; sort: boost by score). Evidence still loads per visible page rather than only for the selected job.
+- [x] **5.4 Matching** (`matches.ts`): don't re-rank the same candidate set for every page. Rank once per request with a bounded candidate query, or move filtering into the database with indexes chosen from 5.1's plans. Keep exclusions, match reasons, the refresh lease and retention rules.
+  - Done: the deck's exclusions (decided, saved and applied jobs) were rewritten from OR-ed `NOT EXISTS` into equality anti-joins: same rows, 1.9 s → 67 ms. Ranking stays one query per page, which is now well under target.
+- [x] **5.5 No duplicate fetches** on mount, tab switch or fast typing (debounce the query, dedupe in-flight requests by key).
+  - Done: identical GET reads in flight share one request (`sharedRead`); a caller cancel stops only that caller. Search is submit-only and type-ahead is debounced (4.7).
+- [x] **5.6 Indexes** only where 5.1's plans prove they help. Add them as normal Prisma migrations.
+  - Done: no new index. After 5.2–5.4 every plan is under target at 80k jobs (largest seq scans 50–160 ms). Revisit type-ahead (seq scan) and unfiltered ordering if the hosted catalogue grows well past 90k.
 
 **Targets** (provisional; revise with measured reasons if needed): p95 ≤ 1.5 s for catalogue List and My Jobs APIs, ≤ 2.5 s for personalised matching, ≤ 3 s from navigation to usable results on a mid-range phone profile. Something visible within 300 ms, a recovery action by 10 s.
 

@@ -164,6 +164,33 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - Verification (local embedded PostgreSQL; `.env` not read): lint and typecheck pass; `npm test` 220/220 (new: `job-facets.test.ts`, `catalog-filters.test.ts` with 11 DB tests covering every filter, unknowns and strict mode, sponsorship negations, salary currencies and periods, related-title chips, excluded words, new-since counts, two-account isolation for saved searches and hide-saved/applied); `npm run test:migration` passes; `npm run build` passes; `npm run test:browser` 60 checks (new: option counts → chips, phone filter sheet with "Show N jobs", type-ahead pick, related chips removal, saving a search; the fixture now runs the real facets backfill); `npm run test:workspace` 14/14. Lint once slipped into a commit with a wrong LIKE escape in type-ahead; fixed in the next commit.
 - Carryover: Phase 5 next (benchmark at production size; type-ahead and facet-count queries are candidates for indexes in 5.6).
 
+## 2026-11-29 — Phase 5 — Fast catalogue, matching and My Jobs reads
+
+- State: Complete locally. Branch `phase-5-fast-reads` (stacked on Phase 4), not pushed. No migration. The read-only production plan check (5.1) was not run; it needs the owner's OK.
+- Benchmark: `scripts/benchmark-reads.mts` builds a separate local database `jobcompass_bench` with 80,000 synthetic jobs on 3,000 boards (2–4 KB descriptions, real facets and skill keys) and one account (profile, match preferences, 300 saved jobs, 200 reviews with verdicts). "First" is the first call in a fresh process; "warm" is the median of the next five. ms, embedded PostgreSQL on this laptop:
+
+  | Read | Before (first / warm) | After (first / warm) |
+  | --- | --- | --- |
+  | List: unfiltered | 252 / 106 | 297 / 112 |
+  | List: keyword + location | 191 / 127 | 132 / 145 |
+  | List: deep page 2,000 | 236 / 225 | 129 / 112 (clamped to page 334) |
+  | List: For you | 497 / 472 | 275 / 362 |
+  | List: experience + salary | 147 / 185 | 119 / 145 |
+  | List: visa + workplace + hide saved | 210 / 162 | 172 / 138 |
+  | Facet counts | 154–275 / 164–197 | 308–376 / 184–199 |
+  | Type-ahead | 71 / cached | 73 / cached |
+  | Swipe deck | 2,633 / 2,185 | 685 / 637 |
+  | My Jobs: matching | 2,136 / 2,221 | 615 / 584 |
+  | My Jobs: saved | 13 / 10 | 13 / 7 |
+  | My Jobs: verdict filter | 12,460 / 12,809 | 37 / 30 |
+  | My Jobs: verdict sort | 12,467 / 12,515 | 691 / 659 |
+
+  An earlier seed used stale skill-key versions, which pushed For you ranking onto its full-text regex fallback (2.5 s). Production rows carry current keys, so the table uses the corrected seed. Targets (p95 ≤ 1.5 s list/My Jobs, ≤ 2.5 s matching) are met locally. The phone "≤ 3 s to usable results" target was not measured here; it belongs to the Phase 8/9 browser profile. Hosted latency adds network and Neon cold starts (see 2.6).
+- Work: the deck's OR-ed `NOT EXISTS` exclusions became equality anti-joins (same 79,700 rows; 1.9 s → 67 ms). The list count stops at 10,001 ("10,000+"), results end at 10,000 and deep links clamp. Enabled-board metadata is cached 60 s. My Jobs reads the latest review per job with one `DISTINCT ON` over stored decision/score columns, loads verdict evidence only for rows on the page, and does the matching-tab verdict filter/sort inside the ranked deck query. Identical in-flight reads share one request.
+- Decisions: no new indexes (5.6). Every plan is under target at 80k jobs; type-ahead (51 ms seq scan) and unfiltered ordering (85 ms) are the first candidates if the catalogue grows. Verdict evidence loads per visible page (≤ 30), not strictly only for the selected job.
+- Verification: lint and typecheck pass; `npm test` 221/221 (new: shared reads in `client.test.ts`; the existing verdict filter/sort test passes on the new SQL path); build passes; `npm run test:browser` 60/60; `npm run test:workspace` 14/14.
+- Carryover: Phase 6 (one home for saved, to apply and applications).
+
 ## Entry format for later sessions
 
 ```markdown
