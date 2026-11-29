@@ -76,7 +76,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | --- | --- | --- | --- |
 | 1 | Simple navigation: 4 main places | — | Done |
 | 2 | Stop failures and endless loading | — | Done (2.6 waits on the owner) |
-| 3 | Search results you can scan | 1, 2 | Planned |
+| 3 | Search results you can scan | 1, 2 | Done |
 | 4 | Search features and filters | 2, 3 | Planned |
 | 5 | Fast catalogue, matching and My Jobs reads | 2, 3, 4 | Planned |
 | 6 | One home for saved, to-apply and applications | 1, 2 | Planned |
@@ -191,13 +191,20 @@ Quick wins first (2.1–2.5). They fix most of what you see, with little risk.
 
 **Goal.** In the first screen you can search, see what the count means, and tell similar jobs apart.
 
-- [ ] **3.1 Compact header.** Query · location · "Filters (n)" button · active filter chips · result count · sort, in one or two rows. Move board totals, sync metrics and timing explanations into a "Catalogue status" disclosure.
-- [ ] **3.2 One count, clearly scoped.** "Showing 1–30 of 67,035 jobs matching your filters". The catalogue-wide total appears only in Catalogue status, labelled as such, with "last scan 12 min ago". Fix the board-count vs result-count mismatch: same computation or clearly different labels.
-- [ ] **3.3 Rows that differ.** Each row: **role title**, **employer**, **location / remote scope**, then one useful signal (salary if known · "found 2 days ago" · Saved badge · top match reason). Repeated titles stay distinguishable by employer and location. Collapse duplicates only when the source identity proves they are the same posting.
-- [ ] **3.4 Honest dates and unknowns.** Distinguish "posted" (only when the feed supplies it), "first found" and "last confirmed". Show "Location not stated", "Salary not listed" and "Remote: region not stated" where it matters.
-- [ ] **3.5 Filters that behave.** Explicit Apply/Clear, removable chips, page resets to 1 on filter/sort change, visible sort meaning. Reuse `JobSearchForm` and the existing catalogue filters.
-- [ ] **3.6 Detail view.** Desktop: list + detail side by side. Phone: full-height detail with Back. Order: header with **Save** and **Open employer page** → overview → requirements → description → source and freshness. The list stays usable while detail loads.
-- [ ] **3.7 Empty and degraded states.** Each gets its own message and action: no matches ("Clear location" / "Remove filter X"), no profile yet (For you), feed partly unavailable (search still works on indexed jobs), listing retired (saved snapshot and notes still shown).
+- [x] **3.1 Compact header.** Query · location · "Filters (n)" button · active filter chips · result count · sort, in one or two rows. Move board totals, sync metrics and timing explanations into a "Catalogue status" disclosure.
+  - Done: title + "Catalogue status" disclosure (totals, last scan, failed feeds, date rules, Reload), search form, then one toolbar: Filters (n) · removable chips · Clear all · Sort.
+- [x] **3.2 One count, clearly scoped.** "Showing 1–30 of 67,035 jobs matching your filters". The catalogue-wide total appears only in Catalogue status, labelled as such, with "last scan 12 min ago". Fix the board-count vs result-count mismatch: same computation or clearly different labels.
+  - Done: "Showing 1–30 of N jobs matching your search" (`countLabel`). The catalogue-wide feed total appears only in Catalogue status, labelled as the whole catalogue and explaining why it can exceed searchable jobs (storage limit).
+- [x] **3.3 Rows that differ.** Each row: **role title**, **employer**, **location / remote scope**, then one useful signal (salary if known · "found 2 days ago" · Saved badge · top match reason). Repeated titles stay distinguishable by employer and location. Collapse duplicates only when the source identity proves they are the same posting.
+  - Done: rows show title, employer, location/remote scope, then one signal (top match reason in For you, else salary, else the date) plus a Saved badge. Duplicates are not collapsed: catalogue IDs are per source posting, and no source identity yet proves two postings are the same.
+- [x] **3.4 Honest dates and unknowns.** Distinguish "posted" (only when the feed supplies it), "first found" and "last confirmed". Show "Location not stated", "Salary not listed" and "Remote: region not stated" where it matters.
+  - Done: "Posted" only from the feed date; otherwise "Found …" or "First indexed …". Detail shows posted, first found and last confirmed separately; "Location not stated", "Salary not listed", "Remote · region not stated".
+- [x] **3.5 Filters that behave.** Explicit Apply/Clear, removable chips, page resets to 1 on filter/sort change, visible sort meaning. Reuse `JobSearchForm` and the existing catalogue filters.
+  - Done: the filter panel edits a draft and changes nothing until Apply; Clear filters / Clear all / chip × remove; any filter or sort change resets to page 1; a sentence under the count explains the sort.
+- [x] **3.6 Detail view.** Desktop: list + detail side by side. Phone: full-height detail with Back. Order: header with **Save** and **Open employer page** → overview → requirements → description → source and freshness. The list stays usable while detail loads.
+  - Done: ≥1100 px the detail is a non-modal panel beside the list (list stays clickable; switching jobs replaces history so Back returns to the list); below that a full-height modal with "Back to results". Order: header with Save + Open employer page → Overview → description → Source and freshness. Structured requirements wait for Phase 4 facets.
+- [x] **3.7 Empty and degraded states.** Each gets its own message and action: no matches ("Clear location" / "Remove filter X"), no profile yet (For you), feed partly unavailable (search still works on indexed jobs), listing retired (saved snapshot and notes still shown).
+  - Done: no matches (Clear location / Remove filter X / Clear search words), For you without a profile (explains date order, links to Profile), partial feed failure (search still works on indexed jobs), retired listing (saved copy and notes stay in the job library).
 
 **Done when** seeded searches apply, clear, and restore via Back and reload. Tested cases: broad query, location query, legitimate repeated titles, true duplicates, missing metadata, long descriptions, empty result, partial feed failure. Screenshots at 390 px and desktop show the search box and the first result row in the first viewport.
 
