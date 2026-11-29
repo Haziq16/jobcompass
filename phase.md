@@ -79,7 +79,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | 3 | Search results you can scan | 1, 2 | Done |
 | 4 | Search features and filters | 2, 3 | Done (hosted migration + backfill wait for the owner) |
 | 5 | Fast catalogue, matching and My Jobs reads | 2, 3, 4 | Done (local benchmark; production plan check needs the owner) |
-| 6 | One home for saved, to-apply and applications | 1, 2 | Planned |
+| 6 | One home for saved, to-apply and applications | 1, 2 | Done (6.7 waits on 6.8) |
 | 7 | Preparation, AI results and form filling you can resume | 2, 3, 6 | Planned |
 | 8 | Mobile, keyboard and accessibility pass | 1–7 | Planned |
 | 9 | Release, production check and cleanup | 1–8 | Planned |
@@ -282,13 +282,22 @@ Quick wins first (2.1–2.5). They fix most of what you see, with little risk.
 
 **Goal.** My Jobs answers: what have I saved, what am I preparing, and what have I submitted?
 
-- [ ] **6.1 Tabs:** Saved · To apply · Applications (grouped: Preparing → Applied → Interview → Offer → Closed/Rejected/Withdrawn) · Skipped · All jobs. Stage names come from the existing `Application` status contract. Each row shows employer, role, date, current stage and **one next action**.
-- [ ] **6.2 One read model** over `SavedJob`, `MatchDecision`, `JobSource` and `Application`. Merge rows only through trustworthy identity (existing source links). If a job sits in two collections, show it once with both origins and both sets of controls. No rewriting of stored history.
-- [ ] **6.3 Keep everything:** imported/manual jobs, notes, tags, queue priority, undo, events, retired-listing snapshots.
-- [ ] **6.4 Same job detail everywhere** (Discover, My Jobs, Applications) with the same stage actions. Conflicts across tabs give a clear "changed elsewhere · reload" message.
-- [ ] **6.5 Employer hand-off:** "Open employer form" → returning shows "Did you submit? · Mark as Applied". Applied is created once, with the original timestamp kept on safe replays.
-- [ ] **6.6** Matching/swipe loading is independent, so a slow deck never blocks Saved or Applications.
-- [ ] **6.7** Redirect `/saved`, `/jobs` and `/applications` (list) to the matching My Jobs tabs once they support every action those pages had.
+- [x] **6.1 Tabs:** Saved · To apply · Applications (grouped: Preparing → Applied → Interview → Offer → Closed/Rejected/Withdrawn) · Skipped · All jobs. Stage names come from the existing `Application` status contract. Each row shows employer, role, date, current stage and **one next action**.
+  - Done: Matching jobs (preview accounts only) · Saved · To apply · Applications (stage sub-tabs: Preparing, Applied, Interview, Offer, Closed) · Skipped · All jobs. Rows show employer, role, stage, date and "Next: …". Old `?tab=applied|interviews|offers` open the matching stage. Accounts without the preview open on Saved.
+- [x] **6.2 One read model** over `SavedJob`, `MatchDecision`, `JobSource` and `Application`. Merge rows only through trustworthy identity (existing source links). If a job sits in two collections, show it once with both origins and both sets of controls. No rewriting of stored history.
+  - Done: `src/lib/my-jobs.ts` reads Job (+ SavedJob, JobSource, Application) and MatchDecision, and merges a decision into a saved job only through the stored catalogue `providerId` or the same apply URL. Merged rows keep both origins ("Shortlist and Swipe") and both sets of controls. Nothing stored is rewritten. Bounded to 1,000 rows per source.
+- [x] **6.3 Keep everything:** imported/manual jobs, notes, tags, queue priority, undo, events, retired-listing snapshots.
+  - Done: notes, tags, queue priority, application events, manual library jobs and decision snapshots (retired listings) all appear; undo stays on the Swipe screen.
+- [x] **6.4 Same job detail everywhere** (Discover, My Jobs, Applications) with the same stage actions. Conflicts across tabs give a clear "changed elsewhere · reload" message.
+  - Done: `MyJobActions.tsx` gives every My Jobs row the same actions (stage, save/unsave, skip/restore, notes and tags, To apply/save/skip/remove, priority); revision conflicts say "changed in another tab or device · reload". Discover keeps its own catalogue detail.
+- [x] **6.5 Employer hand-off:** "Open employer form" → returning shows "Did you submit? · Mark as Applied". Applied is created once, with the original timestamp kept on safe replays.
+  - Done: "Open employer form" → on returning to the tab, "Did you submit? · Mark as Applied / Not yet" (also "I already applied"). `POST /api/job-workspace {action:"confirm_applied"}` reuses the idempotent confirmation: Applied once, first time kept, one event. Tested.
+- [x] **6.6** Matching/swipe loading is independent, so a slow deck never blocks Saved or Applications.
+  - Done: match settings and the deck load only on the Matching tab; Saved and Applications never wait for them.
+- [!] **6.7** Redirect `/saved`, `/jobs` and `/applications` (list) to the matching My Jobs tabs once they support every action those pages had.
+  - Not yet: the legacy pages still have actions My Jobs lacks: add or import a job by URL (job library), Quick Browse keyboard mode, the tracker's application URL and follow-up date, the queue's Removed list. They stay linked from "Also in My Jobs" until those land (next: 6.8).
+
+- [ ] **6.8** Bring the remaining legacy-only actions into My Jobs (add job by URL, Quick Browse, tracker URL and follow-up date, Removed list), then do 6.7.
 
 **Done when** legacy saves, swipe bookmarks, queued roles, retired listings, manual jobs and every tracker stage are reachable in My Jobs, or through a preserved legacy link. Tested: duplicates with and without an identity link, notes, priorities, two-account isolation, conflict recovery, repeated Applied confirmation.
 

@@ -191,6 +191,15 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - Verification: lint and typecheck pass; `npm test` 221/221 (new: shared reads in `client.test.ts`; the existing verdict filter/sort test passes on the new SQL path); build passes; `npm run test:browser` 60/60; `npm run test:workspace` 14/14.
 - Carryover: Phase 6 (one home for saved, to apply and applications).
 
+## 2026-11-29 — Phase 6 — One home for saved, to-apply and applications
+
+- State: Done, except 6.7 (redirects), which waits on the new 6.8. Branch `phase-6-one-home` (stacked on Phase 5), not pushed. No migration.
+- Work: `src/lib/my-jobs.ts` is one read model over Job (with SavedJob, JobSource, Application) and MatchDecision. A swipe decision joins a saved job only through the stored catalogue `providerId` or the same apply URL, keeping both origins and both sets of controls; nothing stored is rewritten. My Jobs tabs: Matching jobs (preview only) · Saved · To apply · Applications (Preparing · Applied · Interview · Offer · Closed) · Skipped · All jobs. Rows show stage, date and one "Next:" action. `MyJobActions.tsx` offers stage, save/unsave, skip/restore, notes and tags, To apply/save/skip/remove and priority, with a "changed elsewhere · reload" message on conflicts. Employer hand-off: "Open employer form", then on return "Did you submit? · Mark as Applied / Not yet" (or "I already applied"). `POST /api/job-workspace {action:"confirm_applied"}` reuses the existing idempotent confirmation (Applied once, original time kept, one event). Match settings and the deck load only on the Matching tab. Old `?tab=applied|interviews|offers` links open the matching stage; accounts without the preview open on Saved. A merged row's verdict is found under either identity (catalogue or saved copy).
+- Not done (6.7/6.8): `/saved`, `/jobs`, `/applications` and `/queue` are not redirected, because they still have actions My Jobs lacks: adding or importing a job by URL, Quick Browse keyboard mode, the tracker's application URL and follow-up date, and the queue's Removed list. They stay linked from "Also in My Jobs" (the /jobs link is now "Job library").
+- Verification: lint and typecheck pass; `npm test` 224/224 (new `tests/my-jobs.test.ts`: a decision plus a shortlist save of the same posting is one row with both origins; queued/saved/skipped/manual rows; notes and tags; stage grouping and legacy tab names; Applied confirmed twice keeps the first time and one event; another account sees nothing and cannot confirm). Build passes; `npm run test:browser` 60/60; `npm run test:workspace` 14/14. Not covered by a browser check yet: the hand-off prompt after returning from the employer page (it relies on focus/visibility events).
+- For owner review later: My Jobs tab order and the action panel's layout.
+- Carryover: 6.8 then 6.7 can run before or with Phase 7.
+
 ## Entry format for later sessions
 
 ```markdown
