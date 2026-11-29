@@ -1,9 +1,12 @@
-import { Suspense } from "react";
-import JobBrowser from "@/components/workspace/JobBrowser";
-export default function Page() {
-  return (
-    <Suspense fallback={<p>Loading saved jobs…</p>}>
-      <JobBrowser saved />
-    </Suspense>
+import { redirect } from "next/navigation";
+import { legacyRedirect, type SearchParams } from "@/lib/legacy-routes";
+// Phase 6.7: the saved shortlist now lives in My Jobs.
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  redirect(
+    legacyRedirect("/my-jobs", await searchParams, [], { tab: "saved" }),
   );
 }

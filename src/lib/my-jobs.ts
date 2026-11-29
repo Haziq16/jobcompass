@@ -153,7 +153,7 @@ export async function myJobRows(): Promise<MyJobRow[]> {
       take: LIMIT,
     }),
     db.matchDecision.findMany({
-      where: { state: { in: ["queued", "saved", "passed"] } },
+      where: { state: { in: ["queued", "saved", "passed", "removed"] } },
       orderBy: [{ priority: "desc" }, { updatedAt: "desc" }],
       take: LIMIT,
     }),
@@ -246,7 +246,9 @@ export async function myJobRows(): Promise<MyJobRow[]> {
           ? "To apply"
           : d.state === "saved"
             ? "Saved"
-            : "Skipped",
+            : d.state === "removed"
+              ? "Removed"
+              : "Skipped",
       notes: null,
       tags: [],
       saved: d.state === "saved",
@@ -260,7 +262,7 @@ export async function myJobRows(): Promise<MyJobRow[]> {
 }
 
 export type CollectionTab =
-  "saved" | "queued" | "applications" | "passed" | "all";
+  "saved" | "queued" | "applications" | "passed" | "removed" | "all";
 
 /** Rows for one My Jobs tab. Applications are grouped Preparing → Closed. */
 export function collection(
@@ -278,6 +280,10 @@ export function collection(
         (a, b) => (b.decision?.priority || 0) - (a.decision?.priority || 0),
       );
   if (tab === "passed") return rows.filter((r) => r.skipped && !r.application);
+  // A Swipe-only job the person removed lives only in the Removed tab.
+  const removed = (r: MyJobRow) =>
+    r.decision?.state === "removed" && !r.application;
+  if (tab === "removed") return rows.filter(removed);
   if (tab === "applications") {
     const order = (r: MyJobRow) =>
       applicationStages.indexOf(stageOf[r.application!.status] || "preparing");
@@ -288,7 +294,7 @@ export function collection(
       )
       .sort((a, b) => order(a) - order(b) || b.date.localeCompare(a.date));
   }
-  return rows;
+  return rows.filter((r) => r.jobId || !removed(r));
 }
 
 export function collectionCounts(rows: MyJobRow[]) {
@@ -297,7 +303,8 @@ export function collectionCounts(rows: MyJobRow[]) {
     queued: collection(rows, "queued").length,
     applications: collection(rows, "applications").length,
     passed: collection(rows, "passed").length,
-    all: rows.length,
+    removed: collection(rows, "removed").length,
+    all: collection(rows, "all").length,
   };
   for (const stage of applicationStages)
     counts[stage] = collection(rows, "applications", stage).length;

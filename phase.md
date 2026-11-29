@@ -106,7 +106,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | 3 | Search results you can scan | 1, 2 | Done |
 | 4 | Search features and filters | 2, 3 | Done (hosted migration + backfill wait for the owner) |
 | 5 | Fast catalogue, matching and My Jobs reads | 2, 3, 4 | Done (local benchmark; production plan check needs the owner) |
-| 6 | One home for saved, to-apply and applications | 1, 2 | Done (6.7 waits on 6.8) |
+| 6 | One home for saved, to-apply and applications | 1, 2 | Done |
 | 7 | Preparation, AI results and form filling you can resume | 2, 3, 6 | Done |
 | 8 | Mobile, keyboard and accessibility pass | 1–7 | Done (8.3 screen-reader pass needs a person) |
 | 9 | Release, production check and cleanup | 1–8 | Blocked: release needs the owner (9.2, 9.3, 9.5) |
@@ -150,7 +150,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 - [x] **1.2** Point `app/page.tsx` and the brand link (`Shell.tsx:64`) at `/discover`.
 - [x] **1.3** `DiscoveryHome.tsx`: List is the default for everyone. Add a view switch (All jobs · For you · Swipe) using `?view=`. Keep `?view=list` working.
 - [x] **1.4** Add redirects for `/queue` and the other moved entries, keeping query params. Keep the legacy pages that still have unique actions until Phase 6.
-  - Done: `/` → `/discover`; `/discover?view=list` → `/discover` (other params kept); `?forYou=true` opens For you. `/queue` is **not** redirected yet: it is the only place with queue priority, "Removed" and the Applied confirmation for queued roles. It left the sidebar, is titled "My Jobs / To apply", and is linked from My Jobs ("Priorities and Applied confirmation"). Redirect it in 6.7 with `/saved`, `/jobs` and `/applications`.
+  - Done: `/` → `/discover`; `/discover?view=list` → `/discover` (other params kept); `?forYou=true` opens For you. `/queue`, `/saved`, `/jobs` and `/applications` redirect to My Jobs tabs since 6.7.
 - [x] **1.5** URL holds state where useful: Discover query, filters, page, view, selected job (`?job=`); My Jobs tab, filters, page, selected job. Back from a job restores the list, scroll position and focus.
 - [x] **1.6** Profile becomes a section page with sub-navigation to Application profile and Answer memory.
 
@@ -321,10 +321,11 @@ Quick wins first (2.1–2.5). They fix most of what you see, with little risk.
   - Done: "Open employer form" → on returning to the tab, "Did you submit? · Mark as Applied / Not yet" (also "I already applied"). `POST /api/job-workspace {action:"confirm_applied"}` reuses the idempotent confirmation: Applied once, first time kept, one event. Tested.
 - [x] **6.6** Matching/swipe loading is independent, so a slow deck never blocks Saved or Applications.
   - Done: match settings and the deck load only on the Matching tab; Saved and Applications never wait for them.
-- [!] **6.7** Redirect `/saved`, `/jobs` and `/applications` (list) to the matching My Jobs tabs once they support every action those pages had.
-  - Not yet: the legacy pages still have actions My Jobs lacks: add or import a job by URL (job library), Quick Browse keyboard mode, the tracker's application URL and follow-up date, the queue's Removed list. They stay linked from "Also in My Jobs" until those land (next: 6.8).
+- [x] **6.7** Redirect `/saved`, `/jobs` and `/applications` (list) to the matching My Jobs tabs once they support every action those pages had.
+  - Done: `/saved` → `?tab=saved`, `/jobs` → `?tab=all`, `/applications` → `?tab=applications`, `/queue` → `?tab=queued` (`?state=saved|passed|removed` picks that tab); other query params are kept, so `/jobs?job=…` still opens the job. `/applications/:id` (timeline) stays. The "Also in My Jobs" links, the old library (`JobBrowser`), the tracker list and the queue view are removed; internal links point at My Jobs. Not carried over: the library's separate location box and status dropdown (one search box now matches title, employer or place; Skipped is its own tab) and the queue's "Undo last decision" (Swipe keeps undo; My Jobs moves a job between tabs instead).
 
-- [ ] **6.8** Bring the remaining legacy-only actions into My Jobs (add job by URL, Quick Browse, tracker URL and follow-up date, Removed list), then do 6.7.
+- [x] **6.8** Bring the remaining legacy-only actions into My Jobs (add job by URL, Quick Browse, tracker URL and follow-up date, Removed list), then do 6.7.
+  - Done: Removed tab (restore with To apply / Save / Skip); tracker application link and follow-up date; "Track application" starts a Preparing record like the library's Prepare button; Quick Browse keys (↑/↓ move through the list, `s` save/unsave, `x` skip/restore; ignored while typing). "Add job by URL" was never a feature (the field was a URL filter), so there was nothing to move. Tested (Removed collection, search words) and in the browser suite.
 
 **Done when** legacy saves, swipe bookmarks, queued roles, retired listings, manual jobs and every tracker stage are reachable in My Jobs, or through a preserved legacy link. Tested: duplicates with and without an identity link, notes, priorities, two-account isolation, conflict recovery, repeated Applied confirmation.
 

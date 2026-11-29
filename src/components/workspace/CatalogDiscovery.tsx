@@ -187,7 +187,7 @@ function CatalogDetail({
             Open employer page <ArrowUpRight size={16} />
           </a>
           {job.personalJobId && (
-            <Link href={`/jobs?job=${job.personalJobId}`}>
+            <Link href={`/my-jobs?tab=all&job=${job.personalJobId}`}>
               Open in job library
             </Link>
           )}
@@ -633,7 +633,7 @@ export default function CatalogDiscovery({
       />
       {notice && (
         <p className="catalog-notice" role="status">
-          {notice} <Link href="/saved">View shortlist</Link>
+          {notice} <Link href="/my-jobs?tab=saved">View shortlist</Link>
         </p>
       )}
       {saveError && !selected && <p role="alert">{saveError}</p>}

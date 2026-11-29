@@ -51,7 +51,7 @@ function Profile() {
             <span> / 7</span>
           </strong>
           <p>sections confirmed</p>
-          <Link href="/queue">Back to application queue</Link>
+          <Link href="/my-jobs?tab=queued">Back to My Jobs</Link>
         </div>
       </header>
       {view !== "profile" && (

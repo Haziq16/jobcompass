@@ -36,14 +36,7 @@ export const navigation: NavEntry[] = [
     href: "/my-jobs",
     label: "My Jobs",
     icon: BriefcaseBusiness,
-    includes: [
-      "/queue",
-      "/saved",
-      "/jobs",
-      "/applications",
-      "/prepare",
-      "/apply",
-    ],
+    includes: ["/applications", "/prepare", "/apply"],
     group: "main",
   },
   {
@@ -72,9 +65,6 @@ export const navigation: NavEntry[] = [
 
 /** Sub-pages that keep a more specific title inside their section. */
 const pageTitles: [prefix: string, title: string][] = [
-  ["/queue", "To apply"],
-  ["/saved", "Saved (job library)"],
-  ["/jobs", "Job library"],
   ["/applications", "Applications"],
   ["/prepare", "Application preparation"],
   ["/apply", "Fill application"],

@@ -46,15 +46,7 @@ test("tools appear only with the matching feature access", () => {
 test("legacy and nested pages highlight their section", () => {
   const section = (path: string) => activeSection(path)?.label;
   assert.equal(section("/discover"), "Discover");
-  for (const path of [
-    "/my-jobs",
-    "/queue",
-    "/saved",
-    "/jobs",
-    "/applications/abc",
-    "/prepare",
-    "/apply/x",
-  ])
+  for (const path of ["/my-jobs", "/applications/abc", "/prepare", "/apply/x"])
     assert.equal(section(path), "My Jobs", path);
   assert.equal(section("/application-profile"), "Profile");
   assert.equal(section("/settings"), "Settings");
@@ -64,9 +56,9 @@ test("legacy and nested pages highlight their section", () => {
 });
 
 test("page titles keep the sidebar label and name the sub-page", () => {
-  assert.deepEqual(pageTitle("/queue"), {
+  assert.deepEqual(pageTitle("/applications/abc"), {
     section: "My Jobs",
-    page: "To apply",
+    page: "Applications",
   });
   assert.deepEqual(pageTitle("/my-jobs"), { section: "My Jobs", page: null });
   assert.deepEqual(pageTitle("/application-profile"), {

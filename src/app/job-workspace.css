@@ -548,6 +548,7 @@
   gap: 8px;
 }
 .my-job-primary a,
+.my-job-primary button,
 .my-job-row-actions button,
 .my-job-handoff button,
 .my-job-notes button {

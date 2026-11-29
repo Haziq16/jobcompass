@@ -22,7 +22,7 @@ Discover opportunities from employer boards, build a shortlist, prepare applicat
 | Apply | Owner-preview companion that fills supported forms; you review and press Submit yourself |
 | Track | Application stages, dates, notes, event history and recovery information |
 
-The workspace has four places: **Discover**, **My Jobs**, **Profile** and **Settings** (plus **AI Studio** when enabled). Older links (`/queue`, `/saved`, `/jobs`, `/applications`) still open and are reachable from My Jobs. If something fails, see [Troubleshooting](docs/PROJECT_GUIDE.md#troubleshooting).
+The workspace has four places: **Discover**, **My Jobs**, **Profile** and **Settings** (plus **AI Studio** when enabled). Older links (`/queue`, `/saved`, `/jobs`, `/applications`) redirect to the matching My Jobs tab. If something fails, see [Troubleshooting](docs/PROJECT_GUIDE.md#troubleshooting).
 
 The product distinguishes jobs merely opened on an employer site from applications actually submitted. Private account data is scoped to its owner.
 

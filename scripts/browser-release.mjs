@@ -459,61 +459,42 @@ try {
     })
     .waitFor();
   await page.unroute("**/api/matches/decision");
+  // Phase 6.7: the queue is the My Jobs "To apply" tab.
   await page.goto(origin + "/queue");
-  await page
-    .locator(".match-queue-row")
-    .filter({ hasText: "Kotlin Platform Engineer" })
-    .waitFor();
-  await Promise.all([
-    page.waitForResponse(
-      (r) => r.url().includes("/api/matches/collection") && r.ok(),
-    ),
-    page.getByLabel("Priority", { exact: true }).selectOption("2"),
-  ]);
-  await page.reload();
-  assert.equal(
-    await page.getByLabel("Priority", { exact: true }).inputValue(),
-    "2",
+  await page.waitForURL(
+    (u) => u.pathname === "/my-jobs" && u.searchParams.get("tab") === "queued",
   );
-  await page
+  const kotlinRow = page.getByRole("button", {
+    name: /Kotlin Platform Engineer/,
+  });
+  await kotlinRow.first().click();
+  const actions = page.locator(".my-job-actions");
+  await actions.getByText(/Priority 0/).waitFor();
+  await actions
+    .getByRole("button", { name: "Raise priority", exact: true })
+    .click();
+  await page.getByText("Priority raised.", { exact: true }).waitFor();
+  await page.reload();
+  await kotlinRow.first().click();
+  await actions.getByText(/Priority 1/).waitFor();
+  await actions
     .getByRole("button", { name: "Save for later", exact: true })
     .click();
-  await page
-    .getByRole("heading", {
-      name: "Your next move starts with a right swipe",
-      exact: true,
-    })
-    .waitFor();
-  await page.getByRole("link", { name: /^Saved for later/ }).click();
-  await page
-    .locator(".match-queue-row")
-    .filter({ hasText: "Kotlin Platform Engineer" })
-    .waitFor();
-  await page
-    .getByRole("button", { name: "Undo last decision", exact: true })
-    .first()
+  await page.getByText("Saved for later.", { exact: true }).waitFor();
+  await page.goto(origin + "/my-jobs?tab=saved");
+  await kotlinRow.first().click();
+  await actions
+    .getByRole("button", { name: "Move to To apply", exact: true })
     .click();
-  await page.goto(origin + "/queue");
-  await page
-    .locator(".match-queue-row")
-    .filter({ hasText: "Kotlin Platform Engineer" })
-    .waitFor();
+  await page.getByText(/Moved to To apply/).waitFor();
+  await page.goto(origin + "/my-jobs?tab=queued");
+  await kotlinRow.first().waitFor();
   await page.screenshot({
     path: "test-results/swipe-queue-desktop.png",
     fullPage: false,
   });
-  await designSnapshot(page, "swipe-queue");
-  const queueType = await page
-    .locator(".match-queue-copy h2 button")
-    .first()
-    .evaluate((e) => ({
-      fontSize: parseFloat(getComputedStyle(e).fontSize),
-      parent: getComputedStyle(e.parentElement).fontSize,
-      border: getComputedStyle(e).borderWidth,
-    }));
-  assert.ok(queueType.fontSize >= 18, JSON.stringify(queueType));
   check(
-    "Failed swipe saves retain the card; retry, persistent queue priority, saved-for-later and undo remain real account data",
+    "Failed swipe saves retain the card; retry, persistent queue priority and saved-for-later remain real account data in My Jobs",
   );
   await page.goto(origin + "/discover?view=swipe");
   await page.setViewportSize({ width: 768, height: 1024 });
@@ -1121,46 +1102,63 @@ try {
       .click();
   await page.getByRole("link", { name: "My Jobs", exact: true }).click();
   await page.waitForURL(/my-jobs/);
-  await page.getByRole("link", { name: "Job library", exact: true }).click();
-  await page
-    .getByRole("button", { name: /Product Designer/ })
-    .first()
-    .waitFor();
+  // Phase 6.7: the old job library is the My Jobs "All jobs" tab.
+  await page.goto(origin + "/jobs");
+  await page.waitForURL(
+    (u) => u.pathname === "/my-jobs" && u.searchParams.get("tab") === "all",
+  );
+  const designer = page.getByRole("button", { name: /Product Designer/ });
+  await designer.first().waitFor();
   await page.screenshot({
     path: "test-results/release-jobs-desktop.png",
     fullPage: true,
   });
+  await page.goto(origin + "/my-jobs?tab=all&q=Product+Designer");
+  await designer.first().click();
   await page
-    .getByLabel("What are you looking for?", { exact: true })
-    .fill("Product Designer");
-  await page.getByRole("button", { name: "Search jobs", exact: true }).click();
-  await page.waitForURL(/q=Product\+Designer/);
-  await page.getByRole("button", { name: "Quick Browse", exact: true }).click();
-  await page
-    .getByRole("heading", { name: "Product Designer", exact: true })
-    .waitFor();
-  await page.getByRole("button", { name: /^Save/ }).first().click();
-  await page.getByRole("link", { name: "My Jobs", exact: true }).click();
-  await page.waitForURL(/my-jobs/);
-  await page
-    .getByRole("link", { name: "Saved (job library)", exact: true })
+    .locator(".my-job-actions")
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await page
-    .getByRole("button", { name: /Product Designer/ })
-    .first()
+    .locator(".my-job-actions")
+    .getByRole("button", { name: "Unsave", exact: true })
     .waitFor();
+  await page.goto(origin + "/saved");
+  await page.waitForURL(
+    (u) => u.pathname === "/my-jobs" && u.searchParams.get("tab") === "saved",
+  );
+  await designer.first().waitFor();
   check("Imported jobs can be saved and found in the private shortlist");
+  await page.goto(origin + "/my-jobs?tab=all&q=Product+Designer");
+  await designer.first().click();
+  await page.getByRole("button", { name: "Unsave", exact: true }).waitFor();
+  const panel = page.locator(".my-job-actions");
+  await page.keyboard.press("s");
+  await panel.getByRole("button", { name: "Save", exact: true }).waitFor();
+  await page.keyboard.press("s");
+  await panel.getByRole("button", { name: "Unsave", exact: true }).waitFor();
+  check("My Jobs keeps the Quick Browse save key");
   await page
-    .getByLabel("What are you looking for?", { exact: true })
-    .fill("Product Designer");
-  await page.getByRole("button", { name: "Search jobs", exact: true }).click();
-  await page.waitForURL(/q=Product\+Designer/);
-  await page.getByRole("button", { name: "Quick Browse", exact: true }).click();
+    .getByRole("button", { name: "Track application", exact: true })
+    .click();
+  await page.getByText(/Now tracked in Applications/).waitFor();
   await page
-    .getByRole("heading", { name: "Product Designer", exact: true })
-    .waitFor();
+    .getByLabel("Application link", { exact: true })
+    .fill("https://jobs.example/my-application");
+  await page.getByLabel("Follow up on", { exact: true }).fill("2026-12-14");
   await page
-    .getByRole("button", { name: "Prepare application", exact: true })
+    .getByRole("button", { name: "Save tracker details", exact: true })
+    .click();
+  await page.getByText("Tracker details saved.", { exact: true }).waitFor();
+  await page.reload();
+  await designer.first().click();
+  assert.equal(
+    await page.getByLabel("Follow up on", { exact: true }).inputValue(),
+    "2026-12-14",
+  );
+  check("My Jobs tracks an application with its link and follow-up date");
+  await page
+    .getByRole("link", { name: "Application timeline", exact: true })
     .click();
   await page.waitForURL("**/applications/*");
   await page
@@ -2039,62 +2037,41 @@ try {
       .click();
   await page.getByRole("link", { name: "My Jobs", exact: true }).click();
   await page.waitForURL(/my-jobs/);
-  await page.getByRole("link", { name: "Job library", exact: true }).click();
   assert.equal(
     await page
       .getByRole("button", { name: "Open navigation", exact: true })
       .getAttribute("aria-expanded"),
     "false",
   );
-  await page.locator(".board-list article").first().waitFor();
-  await page.evaluate(() => window.scrollTo(0, 0));
-  const firstJob = await page
-    .locator(".board-list article")
-    .first()
-    .boundingBox();
-  assert.ok(
-    firstJob && firstJob.y < 650,
-    `First job begins at ${firstJob?.y}px`,
+  await page.goto(origin + "/jobs?q=Product+Designer+Singapore");
+  await page.waitForURL(
+    (u) => u.pathname === "/my-jobs" && u.searchParams.get("tab") === "all",
   );
-  const saveHit = await page
-    .locator(".board-list .card-actions button")
-    .first()
-    .boundingBox();
-  assert.ok(saveHit && saveHit.width >= 44 && saveHit.height >= 44);
-  await page
-    .getByLabel("What are you looking for?", { exact: true })
-    .fill("Product Designer");
-  await page.getByLabel("Where?", { exact: true }).fill("Singapore");
-  await page.getByRole("button", { name: "Search jobs", exact: true }).click();
-  await page.waitForURL(/location=Singapore/);
-  await page.locator(".board-list article").first().waitFor();
-  await page.getByText("Filters & sort", { exact: true }).click();
-  await page.getByLabel("Job status", { exact: true }).selectOption("skipped");
-  await page.waitForURL(/status=skipped/);
-  await page.getByLabel("Job status", { exact: true }).selectOption("active");
-  await page.waitForURL((url) => !url.searchParams.has("status"));
-  await page.getByText("Filters & sort", { exact: true }).click();
+  const firstRow = page.locator(".job-workspace-row").first();
+  await firstRow.waitFor();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
     path: "test-results/p1-library-mobile.png",
     fullPage: false,
   });
-  check(
-    "Mobile library shows its first role sooner, uses named-location search and separates skipped status from layout with 44px save targets",
+  const firstJob = await firstRow.boundingBox();
+  assert.ok(
+    firstJob && firstJob.y < 650,
+    `First job begins at ${firstJob?.y}px`,
   );
-  await page
-    .getByRole("button", { name: /Product Designer/ })
+  await firstRow.click();
+  const saveHit = await page
+    .locator(".my-job-actions .my-job-row-actions button")
     .first()
-    .click();
-  await page.getByRole("dialog").waitFor();
-  await page.keyboard.press("Escape");
-  await page.getByRole("dialog").waitFor({ state: "hidden" });
+    .boundingBox();
+  assert.ok(saveHit && saveHit.width >= 44 && saveHit.height >= 44);
   assert.ok(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   );
   check(
-    "Mobile navigation, job dialog and Escape work without horizontal overflow",
+    "Mobile My Jobs shows its first role sooner, keeps old library searches and has 44px actions without horizontal overflow",
   );
   const typography = await page.locator("h1").evaluate((e) => ({
     family: getComputedStyle(e).fontFamily,

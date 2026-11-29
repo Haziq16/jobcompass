@@ -2,7 +2,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "./client";
 
-type Suggestion = { kind: "title" | "company" | "place"; value: string; count: number };
+type Suggestion = {
+  kind: "title" | "company" | "place";
+  value: string;
+  count: number;
+};
 const kindLabel = { title: "Job title", company: "Company", place: "Place" };
 
 /**

@@ -18,7 +18,7 @@ Discover jobs from company boards, build a shortlist, and keep applications movi
 - **Automatic feed checks:** scheduled background refreshes (browsing never starts refresh work), without a paid job-search API key. Discover shows "New jobs found · Refresh" when a newer scan finishes.
 - **Search filters:** experience level, workplace and remote region, salary (one currency, annualised), visa sponsorship wording, job type, team, date, languages, education, skills, company, source, excluded words and "hide saved/applied/skipped". Listings that don't state a value stay visible unless you choose "Only jobs that show this". Facts are worked out deterministically from each listing (`src/lib/job-facets.ts`), never by AI.
 - **Direct discovery:** optionally import another Greenhouse or Lever company board into your own workspace.
-- **Your job library:** search stored opportunities, filter metadata, browse details, and skip or restore roles.
+- **Your job library:** My Jobs "All jobs" searches stored opportunities by title, employer or place; save, skip or restore roles, and use `s` (save) and `x` (skip) with the arrow keys to move through the list.
 - **A focused shortlist:** save jobs and keep private notes and tags.
 - **Application tracking:** maintain stages, notes, dates and an event timeline. Employer links never automatically mark a role Applied.
 - **Personal matching:** a **For you** feed ranks the whole catalogue using saved CV skill mentions, target roles, declared experience, locations and work preferences, with visible reasons for each match.

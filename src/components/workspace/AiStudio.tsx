@@ -463,7 +463,7 @@ export default function AiStudio() {
           <button disabled={busy} onClick={connectProvider}>
             {providerReady ? "AI settings" : "Connect AI"}
           </button>
-          <Link href="/applications">Applications</Link>
+          <Link href="/my-jobs?tab=applications">Applications</Link>
           <span className="ai-private-badge">
             <KeyRound size={15} />
             Private to your account

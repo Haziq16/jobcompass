@@ -28,6 +28,7 @@ const tabs = [
   ["queued", "To apply"],
   ["applications", "Applications"],
   ["passed", "Skipped"],
+  ["removed", "Removed"],
   ["all", "All jobs"],
 ] as const;
 const stages = [
@@ -187,15 +188,6 @@ export default function JobWorkspace() {
           ))}
         </nav>
       )}
-      <nav className="job-workspace-more" aria-label="More in My Jobs">
-        <span>Also in My Jobs:</span>
-        {matches && (
-          <Link href="/queue">Priorities and Applied confirmation</Link>
-        )}
-        <Link href="/saved">Saved (job library)</Link>
-        <Link href="/applications">Application tracker</Link>
-        <Link href="/jobs">Job library</Link>
-      </nav>
       <form
         className="job-workspace-search"
         onSubmit={(e) => {
@@ -203,23 +195,26 @@ export default function JobWorkspace() {
           navigate({ q: search, page: "1", job: null });
         }}
       >
-        <label htmlFor="my-jobs-query">Search matching jobs</label>
+        <label htmlFor="my-jobs-query">
+          {tab === "matching" ? "Search matching jobs" : "Search my jobs"}
+        </label>
         <div>
           <Search size={17} />
           <input
             id="my-jobs-query"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Role, skill or company"
-            disabled={tab !== "matching" || !data?.matchingAvailable}
+            placeholder={
+              tab === "matching"
+                ? "Role, skill or company"
+                : "Role, company or place"
+            }
+            disabled={tab === "matching" && !data?.matchingAvailable}
           />
-          <button disabled={tab !== "matching" || !data?.matchingAvailable}>
+          <button disabled={tab === "matching" && !data?.matchingAvailable}>
             Search
           </button>
         </div>
-        {tab !== "matching" && (
-          <small>Choose Matching jobs to search the catalogue.</small>
-        )}
       </form>
       <div className="job-workspace-verdict-tools">
         <label>
@@ -330,7 +325,26 @@ export default function JobWorkspace() {
             </section>
           ) : (
             <div className="job-workspace-split">
-              <section className="job-workspace-list" aria-label="Jobs">
+              <section
+                className="job-workspace-list"
+                aria-label="Jobs"
+                aria-keyshortcuts="ArrowUp ArrowDown"
+                onKeyDown={(e) => {
+                  // Quick Browse keys: arrows move through the list.
+                  const step =
+                    e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+                  if (!step) return;
+                  e.preventDefault();
+                  const at = data.rows.findIndex((r) => r.id === selected?.id);
+                  const next = data.rows[at + step];
+                  if (!next) return;
+                  navigate({ job: next.id });
+                  (
+                    e.currentTarget.children[at + step] as
+                      HTMLElement | undefined
+                  )?.focus();
+                }}
+              >
                 {data.rows.map((row) => (
                   <button
                     key={row.id}

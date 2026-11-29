@@ -54,7 +54,10 @@ after(() => db.$disconnect());
 
 const as = <T>(workspace: string, action: () => Promise<T>) =>
   inWorkspace(workspace, action);
-async function decide(catalogId: string, state: "queued" | "saved" | "passed") {
+async function decide(
+  catalogId: string,
+  state: "queued" | "saved" | "passed" | "removed",
+) {
   return decideMatch({
     requestId: randomUUID(),
     catalogId,
@@ -107,6 +110,26 @@ test("a swipe decision and a shortlist save of the same posting are one row", as
   assert.deepEqual(await as("bob", () => myJobRows()), []);
 });
 
+test("a removed Swipe job leaves every tab but Removed", async () => {
+  await as("alice", async () => {
+    await decide(ids[0], "removed");
+    await decide(ids[1], "queued");
+  });
+  const rows = await as("alice", () => myJobRows());
+  assert.deepEqual(
+    collection(rows, "removed").map((r) => r.title),
+    ["Role 1"],
+  );
+  assert.equal(collection(rows, "removed")[0].stage, "Removed");
+  assert.deepEqual(
+    collection(rows, "all").map((r) => r.title),
+    ["Role 2"],
+  );
+  const counts = collectionCounts(rows);
+  assert.equal(counts.removed, 1);
+  assert.equal(counts.all, 1);
+});
+
 test("notes, tags and application stages survive and group Preparing → Closed", async () => {
   await as("alice", async () => {
     const one = await saveCatalogJob(ids[0]);
@@ -151,6 +174,18 @@ test("notes, tags and application stages survive and group Preparing → Closed"
     ["Role 3"],
   );
   assert.equal(legacy.counts.closed, 1);
+  // Search words match title, employer or place on every collection tab.
+  const found = await as("alice", () =>
+    jobWorkspace(new URLSearchParams("tab=all&q=role+3"), false),
+  );
+  assert.deepEqual(
+    found.rows.map((r) => r.title),
+    ["Role 3"],
+  );
+  const none = await as("alice", () =>
+    jobWorkspace(new URLSearchParams("tab=all&q=role+nowhere"), false),
+  );
+  assert.equal(none.rows.length, 0);
 });
 
 test("confirming Applied twice keeps the first time and records one event", async () => {

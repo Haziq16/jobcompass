@@ -98,7 +98,8 @@ export default function SavedSearches({
                       ).trim();
                       setRenaming(null);
                       void run(
-                        () => api("saved-searches", "PATCH", { id: s.id, name }),
+                        () =>
+                          api("saved-searches", "PATCH", { id: s.id, name }),
                         "Renamed.",
                       );
                     }}
@@ -124,7 +125,11 @@ export default function SavedSearches({
                   >
                     {s.name}
                     {s.newCount ? (
-                      <strong> · {s.newCount.toLocaleString()} new since your last visit</strong>
+                      <strong>
+                        {" "}
+                        · {s.newCount.toLocaleString()} new since your last
+                        visit
+                      </strong>
                     ) : null}
                   </Link>
                 )}

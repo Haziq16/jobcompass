@@ -127,7 +127,8 @@ function Workspace({
     let grant: Grant | null = null;
     try {
       const extension = await connect(data.companionId, { action: "jc-ping" });
-      if (extension.version !== "2.2.0") throw new ApiError("companion_missing", 0);
+      if (extension.version !== "2.2.0")
+        throw new ApiError("companion_missing", 0);
       grant = await api<Grant>("application-fill/start", "POST", {
         catalogId,
         resumeAssetId: resume || data.resumes[0]?.id,
@@ -170,7 +171,7 @@ function Workspace({
     <section className="candidate-workspace fill-workspace">
       <header className="fill-heading">
         <div>
-          <Link href="/queue">Back to application queue</Link>
+          <Link href="/my-jobs?tab=queued">Back to My Jobs</Link>
           <h1>Fill application</h1>
           <p>
             {data?.decision.title || "Your queued job"}

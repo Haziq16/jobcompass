@@ -185,7 +185,7 @@ export default function DirectDiscovery() {
           >
             Refresh board
           </button>
-          <Link href="/jobs">Browse stored jobs →</Link>
+          <Link href="/my-jobs?tab=all">Browse stored jobs →</Link>
         </div>
       </form>
       {notice && <p role="status">{notice}</p>}

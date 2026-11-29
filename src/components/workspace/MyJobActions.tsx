@@ -37,6 +37,28 @@ export default function MyJobActions({
       document.removeEventListener("visibilitychange", back);
     };
   }, []);
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e) => {
+    // Quick Browse keys: "s" saves or unsaves, "x" skips or restores.
+    const target = e.target as HTMLElement;
+    if (busy || e.metaKey || e.ctrlKey || e.altKey || !row.jobId) return;
+    if (target.closest("input, textarea, select, [contenteditable]")) return;
+    if (e.key === "s")
+      void patchJob(
+        { saved: !row.saved },
+        row.saved ? "Removed from Saved." : "Saved.",
+      );
+    else if (e.key === "x" && !row.application)
+      void patchJob(
+        { skipped: !row.skipped },
+        row.skipped ? "Restored." : "Skipped.",
+      );
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true);
     setError("");
@@ -78,8 +100,16 @@ export default function MyJobActions({
   };
   const patchJob = (patch: object, done: string) =>
     run(() => api(`jobs/${row.jobId}`, "PATCH", patch), done);
-  const setStage = (status: string) =>
-    run(
+  const saveApplication = (
+    change: {
+      status?: string;
+      url?: string | null;
+      followUpAt?: string | null;
+    },
+    done: string,
+  ) => {
+    const status = change.status || row.application!.status;
+    return run(
       () =>
         api(`applications/${row.jobId}`, "PATCH", {
           status,
@@ -89,9 +119,13 @@ export default function MyJobActions({
             row.application?.appliedAt ||
             (status === "Applied" ? new Date().toISOString() : null),
           followUpAt: row.application?.followUpAt || null,
+          ...change,
         }),
-      `Stage set to ${status}.`,
+      done,
     );
+  };
+  const setStage = (status: string) =>
+    saveApplication({ status }, `Stage set to ${status}.`);
   const prepareHref = `/prepare?source=${row.source}&jobId=${encodeURIComponent(row.id)}`;
   return (
     <section className="my-job-actions" aria-label="Actions for this job">
@@ -128,6 +162,20 @@ export default function MyJobActions({
               I already applied
             </button>
           )}
+        {!row.application && row.jobId && (
+          <button
+            className="my-job-already"
+            disabled={busy}
+            onClick={() =>
+              void run(
+                () => api(`workspace/prepare/${row.jobId}`, "POST", {}),
+                "Now tracked in Applications as Preparing.",
+              )
+            }
+          >
+            Track application
+          </button>
+        )}
         {row.application && (
           <Link href={`/applications/${row.application.id}`}>
             Application timeline
@@ -172,6 +220,42 @@ export default function MyJobActions({
           </select>
         </label>
       )}
+      {row.application && row.jobId && (
+        <form
+          className="my-job-notes"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = new FormData(e.currentTarget);
+            const date = String(form.get("followUpAt") || "");
+            void saveApplication(
+              {
+                url: String(form.get("url") || "").trim() || null,
+                followUpAt: date ? new Date(date).toISOString() : null,
+              },
+              "Tracker details saved.",
+            );
+          }}
+        >
+          <label className="my-job-field">
+            Application link
+            <input
+              name="url"
+              type="url"
+              defaultValue={row.application.url || ""}
+              placeholder="https://"
+            />
+          </label>
+          <label className="my-job-field">
+            Follow up on
+            <input
+              name="followUpAt"
+              type="date"
+              defaultValue={row.application.followUpAt?.slice(0, 10) || ""}
+            />
+          </label>
+          <button disabled={busy}>Save tracker details</button>
+        </form>
+      )}
       {row.decision && !row.application && (
         <div className="my-job-row-actions">
           {row.decision.state !== "queued" && (
@@ -189,9 +273,11 @@ export default function MyJobActions({
               Skip
             </button>
           )}
-          <button disabled={busy} onClick={() => void decide("removed")}>
-            Remove
-          </button>
+          {row.decision.state !== "removed" && (
+            <button disabled={busy} onClick={() => void decide("removed")}>
+              Remove
+            </button>
+          )}
           {row.decision.state === "queued" && (
             <span className="my-job-priority">
               Priority {row.decision.priority}

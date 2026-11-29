@@ -104,8 +104,9 @@
   margin-top: 6px;
 }
 .job-workspace-verdict-tools {
-  display: flex;
-  flex-wrap: wrap;
+  /* Two columns even on phones, so the list starts on the first screen. */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
   gap: 12px;
   margin: 8px 0;
 }
@@ -117,6 +118,8 @@
 }
 .job-workspace-verdict-tools select {
   min-height: 44px;
+  width: 100%;
+  min-width: 0;
 }
 .job-workspace-row .verdict-badge {
   justify-self: start;

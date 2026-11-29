@@ -23,6 +23,7 @@ export const jobWorkspaceTabs = [
   "interviews",
   "offers",
   "applications",
+  "removed",
   "all",
 ] as const;
 /** Old tab names open the matching application stage. */
@@ -157,11 +158,20 @@ export async function jobWorkspace(
         })),
       };
     }
+    // The search box matches title, employer or place, like the old library.
+    const words = (params.get("q") || "")
+      .toLowerCase()
+      .split(/s+/)
+      .filter(Boolean);
     const rows = collection(
       await mine(),
       (legacyStage[tab] ? "applications" : tab) as CollectionTab,
       stage,
-    );
+    ).filter((row) => {
+      const text =
+        `${row.title} ${row.employer} ${row.location || ""}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
     return {
       total: rows.length,
       rows: rows

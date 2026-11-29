@@ -1,18 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
-  Bookmark,
-  Check,
-  SlidersHorizontal,
-  RotateCcw,
-  Search,
-  X,
-} from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight, Check, SlidersHorizontal, Search } from "lucide-react";
 import {
   api,
   errorCode,
@@ -26,9 +16,7 @@ import type {
   MatchListing,
   MatchSettings,
   MatchCollection,
-  MatchRow,
 } from "./match-types";
-import { usePersonalAi } from "./PersonalAiContext";
 import { useMatchAccess } from "./MatchAccess";
 type Deck = { jobs: MatchListing[]; total: number };
 const errorText = (e: unknown) => {
@@ -254,7 +242,7 @@ function Deck({
                   <button onClick={onUndo}>Undo last decision</button>
                 )}
               </div>
-              <Link href="/queue">View application queue</Link>
+              <Link href="/my-jobs?tab=queued">View application queue</Link>
             </div>
           )}
         </div>
@@ -264,7 +252,7 @@ function Deck({
             Your decisions shape the search. Keep the roles you want to pursue;
             pass on the ones that don’t fit.
           </p>
-          <Link className="match-queue-link" href="/queue">
+          <Link className="match-queue-link" href="/my-jobs?tab=queued">
             Open application queue
             <ArrowRight size={17} />
           </Link>
@@ -344,400 +332,12 @@ function Deck({
     </>
   );
 }
-function Collection({
-  data,
-  loading,
-  error,
-  onRefresh,
-  onDecided,
-}: {
-  data: MatchCollection | null;
-  loading: boolean;
-  error: string;
-  onRefresh: () => void;
-  onDecided: (id: string, message: string) => void;
-}) {
-  const { enabled: ai } = usePersonalAi();
-  const params = useSearchParams(),
-    router = useRouter();
-  const [busy, setBusy] = useState<string | null>(null),
-    [failure, setFailure] = useState(""),
-    [selected, setSelected] = useState<MatchRow | null>(null),
-    [confirm, setConfirm] = useState<MatchRow | null>(null);
-  const confirmRef = useRef<HTMLDialogElement>(null);
-  const state = params.get("state") || "queued";
-  const requests = useRef(new Map<string, string>());
-  useEffect(() => {
-    if (confirm) {
-      confirmRef.current?.showModal();
-    } else confirmRef.current?.close();
-  }, [confirm]);
-  async function change(
-    row: MatchRow,
-    next: "queued" | "saved" | "passed" | "removed",
-  ) {
-    setBusy(row.id);
-    setFailure("");
-    const key = row.id + ":" + row.revision + ":" + next;
-    const requestId = requests.current.get(key) || crypto.randomUUID();
-    requests.current.set(key, requestId);
-    try {
-      const result = await api<{ actionId: string }>(
-        "matches/decision",
-        "POST",
-        {
-          requestId,
-          catalogId: row.catalogId,
-          state: next,
-          reason: null,
-          expectedRevision: row.revision,
-        },
-      );
-      requests.current.delete(key);
-      onDecided(
-        result.actionId,
-        next === "queued"
-          ? "Added to application queue. Nothing submitted."
-          : next === "saved"
-            ? "Moved to saved for later."
-            : next === "passed"
-              ? "Passed this listing."
-              : "Removed from this collection.",
-      );
-      onRefresh();
-    } catch (e) {
-      setFailure(errorText(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-  async function priority(row: MatchRow, value: number) {
-    setBusy(row.id);
-    setFailure("");
-    try {
-      await api("matches/priority", "POST", {
-        id: row.id,
-        priority: value,
-        expectedRevision: row.revision,
-      });
-      onRefresh();
-    } catch (e) {
-      setFailure(errorText(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-  async function application(
-    row: MatchRow,
-    action: "prepare" | "confirm_submission",
-  ) {
-    setBusy(row.id);
-    setFailure("");
-    try {
-      await api("matches/application", "POST", { id: row.id, action });
-      setConfirm(null);
-      onRefresh();
-    } catch (e) {
-      setFailure(errorText(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-  function page(n: number) {
-    const next = new URLSearchParams(params);
-    next.set("page", String(n));
-    router.replace("/queue?" + next.toString(), { scroll: false });
-  }
-  return (
-    <>
-      <nav className="match-collection-tabs" aria-label="Your job decisions">
-        {[
-          ["queued", "Application queue"],
-          ["saved", "Saved for later"],
-          ["passed", "Passed"],
-          ["removed", "Removed"],
-        ].map(([key, label]) => (
-          <Link
-            key={key}
-            href={"/queue?state=" + key}
-            aria-current={state === key ? "page" : undefined}
-          >
-            {label}
-            <span>{data?.counts[key] || 0}</span>
-          </Link>
-        ))}
-      </nav>
-      {state === "queued" && (
-        <p className="match-context-note">
-          Your interested jobs, ready for your next step. JobCompass never
-          submits an application for you. Opening an employer page does not mark
-          a job applied.
-        </p>
-      )}
-      {(failure || error) && (
-        <div role="alert" className="match-error">
-          <p>{failure || "Could not load your decisions."}</p>
-          <button onClick={onRefresh}>Reload collection</button>
-        </div>
-      )}
-      {loading ? (
-        <p role="status">Loading your saved decisions…</p>
-      ) : !data?.rows.length ? (
-        <div className="match-empty">
-          <Bookmark size={28} />
-          <h2>
-            {state === "queued"
-              ? "Your next move starts with a right swipe"
-              : "No jobs here yet"}
-          </h2>
-          <p>
-            {state === "queued"
-              ? "Interested jobs will appear here, with priorities and links to prepare your application."
-              : "Your decisions are saved privately in the collection you choose."}
-          </p>
-          <Link href="/discover">
-            Discover your matches
-            <ArrowRight size={17} />
-          </Link>
-        </div>
-      ) : (
-        <div className="match-queue-list" aria-busy={Boolean(busy)}>
-          {data.rows.map((row) => (
-            <article key={row.id} className="match-queue-row">
-              <div className="match-queue-copy">
-                <p>{row.snapshot.employer}</p>
-                <h2>
-                  <button onClick={() => setSelected(row)}>
-                    {row.snapshot.title}
-                  </button>
-                </h2>
-                <p>
-                  {row.snapshot.location || "Location not supplied"}
-                  {row.snapshot.salaryText
-                    ? " · " + row.snapshot.salaryText
-                    : ""}
-                </p>
-                <div className="match-row-status">
-                  <span>
-                    {row.application?.status === "Applied"
-                      ? "Applied"
-                      : row.state === "queued"
-                        ? row.fillSupported === false
-                          ? "Queued; apply on the employer site"
-                          : "Queued for review"
-                        : row.state === "saved"
-                          ? "Saved for later"
-                          : row.state === "passed"
-                            ? "Passed"
-                            : "Removed"}
-                  </span>
-                  {!row.available && (
-                    <span className="match-error-text">
-                      Availability unconfirmed
-                    </span>
-                  )}
-                  {row.reason && <span>Reason: {row.reason}</span>}
-                </div>
-              </div>
-              <div className="match-queue-actions">
-                {row.state === "queued" && (
-                  <label>
-                    Priority
-                    <select
-                      aria-label="Priority"
-                      value={row.priority}
-                      disabled={Boolean(busy) || loading}
-                      onChange={(e) =>
-                        void priority(row, Number(e.target.value))
-                      }
-                    >
-                      <option value={0}>Normal</option>
-                      <option value={1}>High</option>
-                      <option value={2}>First</option>
-                    </select>
-                  </label>
-                )}
-                {row.state !== "queued" && (
-                  <button
-                    disabled={Boolean(busy) || !row.available}
-                    onClick={() => void change(row, "queued")}
-                  >
-                    <Check size={16} />
-                    Add to queue
-                  </button>
-                )}
-                {row.state === "queued" && (
-                  <>
-                    <Link href={"/apply/" + row.catalogId}>
-                      Review application &amp; continue
-                    </Link>
-                    <a
-                      href={row.snapshot.applyUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Employer posting
-                      <ArrowUpRight size={15} />
-                    </a>
-                    {ai && (
-                      <Link
-                        href={
-                          "/assistant?source=catalog&jobId=" + row.catalogId
-                        }
-                      >
-                        Prepare CV
-                      </Link>
-                    )}
-                    <Link
-                      href={
-                        "/application-profile?tab=inbox&job=" + row.catalogId
-                      }
-                    >
-                      Application answers
-                    </Link>
-                    {!row.application && (
-                      <button
-                        disabled={Boolean(busy) || !row.available}
-                        onClick={() => void application(row, "prepare")}
-                      >
-                        Start application tracker
-                      </button>
-                    )}
-                    {row.application && (
-                      <Link href={"/applications/" + row.application.id}>
-                        View application
-                      </Link>
-                    )}
-                    {(!row.application ||
-                      ["Saved", "Preparing"].includes(
-                        row.application.status,
-                      )) && (
-                      <button
-                        disabled={Boolean(busy)}
-                        onClick={() => setConfirm(row)}
-                      >
-                        Record my submission
-                      </button>
-                    )}
-                  </>
-                )}
-                {row.state !== "saved" && (
-                  <button
-                    disabled={Boolean(busy)}
-                    onClick={() => void change(row, "saved")}
-                  >
-                    Save for later
-                  </button>
-                )}
-                {row.state !== "passed" && (
-                  <button
-                    disabled={Boolean(busy)}
-                    onClick={() => void change(row, "passed")}
-                  >
-                    Pass
-                  </button>
-                )}
-                {row.state !== "removed" && (
-                  <button
-                    disabled={Boolean(busy)}
-                    onClick={() => void change(row, "removed")}
-                    aria-label={"Remove " + row.snapshot.title}
-                  >
-                    <X size={16} />
-                    Remove
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-      {data && data.total > 30 && (
-        <nav className="match-pagination" aria-label="Decision pages">
-          <button
-            disabled={loading || data.page <= 1}
-            onClick={() => page(data.page - 1)}
-          >
-            <ArrowLeft size={16} />
-            Previous
-          </button>
-          <span>
-            Page {data.page} of {Math.ceil(data.total / 30)}
-          </span>
-          <button
-            disabled={loading || data.page * 30 >= data.total}
-            onClick={() => page(data.page + 1)}
-          >
-            Next
-            <ArrowRight size={16} />
-          </button>
-        </nav>
-      )}
-      {selected && (
-        <MatchDetails
-          job={{ ...selected.snapshot, id: selected.catalogId }}
-          onClose={() => setSelected(null)}
-          onQueue={
-            selected.state !== "queued" && selected.available
-              ? () =>
-                  void change(selected, "queued").then(() => setSelected(null))
-              : undefined
-          }
-          busy={Boolean(busy)}
-        />
-      )}
-      <dialog
-        className="match-dialog match-confirm"
-        ref={confirmRef}
-        onCancel={() => setConfirm(null)}
-        aria-labelledby="match-confirm-title"
-      >
-        <h2 id="match-confirm-title">Did you submit this application?</h2>
-        <p>
-          Only confirm after submitting {confirm?.snapshot.title} on the
-          employer’s website. JobCompass has not submitted it for you.
-        </p>
-        {failure && <p role="alert">{failure}</p>}
-        <div className="match-detail-footer">
-          <button onClick={() => setConfirm(null)} disabled={Boolean(busy)}>
-            Not yet
-          </button>
-          <button
-            className="primary"
-            disabled={Boolean(busy)}
-            onClick={() =>
-              confirm && void application(confirm, "confirm_submission")
-            }
-          >
-            Yes, I submitted it
-          </button>
-        </div>
-      </dialog>
-    </>
-  );
-}
 function EnabledMatchWorkspace() {
-  const pathname = usePathname(),
-    params = useSearchParams(),
-    router = useRouter();
-  const isQueue = pathname === "/queue";
+  const router = useRouter();
   const settings = useResource<MatchSettings>("matches/settings");
-  const state = ["queued", "saved", "passed", "removed"].includes(
-    params.get("state") || "",
-  )
-    ? params.get("state")!
-    : "queued";
   const collection = useResource<MatchCollection>(
-    `matches/collection?state=${state}&page=${params.get("page") || "1"}`,
+    "matches/collection?state=queued&page=1",
   );
-  const refreshCollection = collection.refresh;
-  useEffect(() => {
-    if (!isQueue) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") refreshCollection();
-    }, 15000);
-    return () => clearInterval(timer);
-  }, [isQueue, refreshCollection]);
   const [setup, setSetup] = useState(false),
     [notice, setNotice] = useState(""),
     [failure, setFailure] = useState(""),
@@ -782,29 +382,22 @@ function EnabledMatchWorkspace() {
     }
   }
   const showSetup =
-    !isQueue && (setup || Boolean(settings.data && !settings.data.preferences));
+    setup || Boolean(settings.data && !settings.data.preferences);
   return (
     <section
-      className={`match-workspace${!isQueue ? " swipe-discovery" : ""}`}
+      className="match-workspace swipe-discovery"
       aria-labelledby="match-page-title"
     >
       <header className="match-page-heading">
         <div>
-          <h1 id="match-page-title">
-            {isQueue ? "Your application queue" : "Find your next role"}
-          </h1>
-          <p>
-            {isQueue
-              ? "Your choices, organised. Take the next step when you’re ready."
-              : "A good fit starts with one decision."}
-          </p>
+          <h1 id="match-page-title">Find your next role</h1>
+          <p>A good fit starts with one decision.</p>
         </div>
         <div className="match-view-switch" aria-label="Discovery views">
-          {isQueue && <Link href="/discover?view=swipe">Swipe</Link>}
-          <Link href="/queue" aria-current={isQueue ? "page" : undefined}>
+          <Link href="/my-jobs?tab=queued">
             To apply <span>{collection.data?.counts.queued || 0}</span>
           </Link>
-          {!isQueue && settings.data?.preferences && (
+          {settings.data?.preferences && (
             <button
               className="swipe-preferences"
               onClick={() => setSetup(true)}
@@ -815,26 +408,6 @@ function EnabledMatchWorkspace() {
           )}
         </div>
       </header>
-      {isQueue && (
-        <div className="match-toolbar">
-          <span className="swipe-toolbar-help">
-            Right swipe queues a job. You review and submit every application
-            yourself.
-          </span>
-          <div>
-            {!isQueue && settings.data?.preferences && (
-              <button onClick={() => setSetup(true)}>
-                <SlidersHorizontal size={16} />
-                Preferences
-              </button>
-            )}
-            <button onClick={() => void undo()} disabled={!action || undoBusy}>
-              <RotateCcw size={16} />
-              {undoBusy ? "Undoing…" : "Undo last decision"}
-            </button>
-          </div>
-        </div>
-      )}
       <div className="match-live-region" role="status" aria-live="polite">
         {notice}
       </div>
@@ -843,15 +416,7 @@ function EnabledMatchWorkspace() {
           {failure}
         </p>
       )}
-      {isQueue ? (
-        <Collection
-          data={collection.data}
-          loading={collection.loading}
-          error={collection.error}
-          onRefresh={collection.refresh}
-          onDecided={decided}
-        />
-      ) : settings.error ? (
+      {settings.error ? (
         <div role="alert" className="match-empty">
           <h2>Could not load matching preferences</h2>
           <button onClick={settings.refresh}>Retry preferences</button>
@@ -885,7 +450,7 @@ function EnabledMatchWorkspace() {
           onPreferences={() => setSetup(true)}
         />
       )}
-      {!isQueue && settings.data?.preferences && !showSetup && (
+      {settings.data?.preferences && !showSetup && (
         <details className="match-learning-settings">
           <summary>Your matching preferences and feedback</summary>
           <p>
@@ -917,7 +482,7 @@ function EnabledMatchWorkspace() {
             <button onClick={() => void reset()}>
               Reset feedback influence
             </button>
-            <Link href="/queue?state=passed">Inspect passed jobs</Link>
+            <Link href="/my-jobs?tab=passed">Inspect passed jobs</Link>
           </div>
         </details>
       )}
