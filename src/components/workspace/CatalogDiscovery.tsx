@@ -11,7 +11,6 @@ import {
   ChevronRight,
   RefreshCw,
   Search,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 import {
@@ -26,16 +25,20 @@ import DirectDiscovery from "./DirectDiscovery";
 import { usePersonalAi } from "./PersonalAiContext";
 import { catalogQuery } from "./navigation";
 import LoadState from "./LoadState";
+import FilterBar, { useLastVisit } from "./FilterBar";
+import SavedSearches from "./SavedSearches";
+import { useMatchAccess } from "./MatchAccess";
 import {
   activeFilters,
   countLabel,
   dateSignal,
   FILTER_KEYS,
   locationLabel,
+  rowFacts,
   rowSignal,
+  salaryLabel,
   sortMeaning,
   timeAgo,
-  type FilterKey,
 } from "@/lib/catalog-display";
 
 type Listing = {
@@ -55,10 +58,21 @@ type Listing = {
   personalJobId: string | null;
   board: { platform: string; lastSuccessAt: string | null };
   recommendation?: { label: string; reasons: string[]; skills: string[] };
+  experienceLevel?: string | null;
+  workplace?: string | null;
+  remoteRegion?: string | null;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  salaryCurrency?: string | null;
+  salaryPeriod?: string | null;
+  sponsorship?: string | null;
+  topSkills?: string[];
+  companionFillable?: boolean;
 };
 type Result = {
   jobs: Listing[];
   total: number;
+  related?: string[];
   page: number;
   pages: number;
   employers: string[];
@@ -262,110 +276,6 @@ function CatalogDetail({
     </dialog>
   );
 }
-function FilterPanel({
-  params,
-  employers,
-  onApply,
-  onClear,
-}: {
-  params: URLSearchParams;
-  employers: string[];
-  onApply: (values: Record<FilterKey, string>) => void;
-  onClear: () => void;
-}) {
-  const [draft, setDraft] = useState(
-    () =>
-      Object.fromEntries(
-        FILTER_KEYS.map((key) => [key, params.get(key) || ""]),
-      ) as Record<FilterKey, string>,
-  );
-  const set = (key: FilterKey, value: string) =>
-    setDraft((current) => ({ ...current, [key]: value }));
-  return (
-    <form
-      id="catalog-filter-panel"
-      className="catalog-filters"
-      aria-label="Filters"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onApply(draft);
-      }}
-    >
-      <label>
-        Company
-        <select
-          value={draft.employer}
-          onChange={(e) => set("employer", e.target.value)}
-        >
-          <option value="">All companies</option>
-          {employers.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Date
-        <select
-          value={draft.since}
-          onChange={(e) => set("since", e.target.value)}
-        >
-          <option value="">Any time</option>
-          <option value="1h">Last hour</option>
-          <option value="24h">Last 24 hours</option>
-          <option value="7d">Last 7 days</option>
-        </select>
-      </label>
-      <label>
-        Date filter uses
-        <select
-          value={draft.freshness || "posted"}
-          onChange={(e) =>
-            set("freshness", e.target.value === "posted" ? "" : e.target.value)
-          }
-        >
-          <option value="posted">Employer publication date</option>
-          <option value="found">Newly discovered after initial import</option>
-        </select>
-      </label>
-      <label>
-        Source
-        <select
-          aria-label="Job source"
-          value={draft.platform}
-          onChange={(e) => set("platform", e.target.value)}
-        >
-          <option value="">All sources</option>
-          <option value="greenhouse">Greenhouse</option>
-          <option value="lever">Lever</option>
-          <option value="ashby">Ashby</option>
-          <option value="lever-eu">Lever EU</option>
-          <option value="workable">Workable</option>
-          <option value="recruitee">Recruitee</option>
-        </select>
-      </label>
-      <label className="catalog-remote">
-        <input
-          type="checkbox"
-          checked={draft.remote === "true"}
-          onChange={(e) => set("remote", e.target.checked ? "true" : "")}
-        />
-        Remote roles
-      </label>
-      <div className="catalog-filter-actions">
-        <button type="submit" className="primary">
-          Apply filters
-        </button>
-        <button type="button" onClick={onClear}>
-          Clear filters
-        </button>
-      </div>
-      <p className="catalog-freshness-note">
-        Not every employer supplies a publication date. Remote roles may still
-        have location restrictions.
-      </p>
-    </form>
-  );
-}
 export default function CatalogDiscovery({
   forYou = false,
 }: {
@@ -374,6 +284,8 @@ export default function CatalogDiscovery({
   const router = useRouter(),
     params = useSearchParams();
   const url = params.toString();
+  const matches = useMatchAccess();
+  useLastVisit();
   const { data, error, loading, phase, refresh } = useResource<Result>(
     `catalog?${catalogQuery(params, forYou)}`,
   );
@@ -383,7 +295,6 @@ export default function CatalogDiscovery({
   const [linked, setLinked] = useState<Listing | null>(null);
   // Saves confirmed in this visit, shown before the list reloads.
   const [savedNow, setSavedNow] = useState<Record<string, string>>({});
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const withSaves = (job: Listing) =>
     savedNow[job.id]
       ? { ...job, saved: true, personalJobId: savedNow[job.id] }
@@ -511,7 +422,6 @@ export default function CatalogDiscovery({
     params.get("q") || params.get("location") || filters.length,
   );
   function clearFilters() {
-    setFiltersOpen(false);
     update(Object.fromEntries(FILTER_KEYS.map((key) => [key, ""])));
   }
   const sort =
@@ -565,8 +475,43 @@ export default function CatalogDiscovery({
       <JobSearchForm
         query={params.get("q") || ""}
         location={params.get("location") || ""}
-        onSearch={(q, location) => update({ q, location })}
+        onSearch={(q, location) =>
+          update({ q, location, notRelated: "", related: "" })
+        }
+        suggest
       />
+      {data?.related && data.related.length > 0 && (
+        <div className="catalog-related" aria-label="Also searching">
+          <span>Also searching:</span>
+          <ul>
+            {data.related.map((title) => (
+              <li key={title}>
+                <button
+                  onClick={() =>
+                    update({
+                      notRelated: [
+                        ...(params.get("notRelated") || "")
+                          .split(",")
+                          .filter(Boolean),
+                        title,
+                      ].join(","),
+                    })
+                  }
+                  aria-label={`Stop also searching ${title}`}
+                >
+                  {title} <X size={14} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button
+            className="catalog-related-off"
+            onClick={() => update({ related: "off", notRelated: "" })}
+          >
+            Only my words
+          </button>
+        </div>
+      )}
       {forYou && (
         <div className="catalog-personalization">
           {data?.personalization.hasSignals ? (
@@ -598,22 +543,19 @@ export default function CatalogDiscovery({
           )}
         </div>
       )}
+      <FilterBar
+        params={params}
+        apiQuery={catalogQuery(params, forYou)}
+        employers={data?.employers || []}
+        onApply={(values) => update(values)}
+      />
       <div className="catalog-toolbar">
-        <button
-          className="catalog-filters-button"
-          aria-expanded={filtersOpen}
-          aria-controls="catalog-filter-panel"
-          onClick={() => setFiltersOpen((open) => !open)}
-        >
-          <SlidersHorizontal size={16} aria-hidden="true" />
-          Filters{filters.length ? ` (${filters.length})` : ""}
-        </button>
         {filters.length > 0 && (
           <ul className="catalog-chips" aria-label="Active filters">
             {filters.map((filter) => (
-              <li key={filter.key}>
+              <li key={filter.label}>
                 <button
-                  onClick={() => update({ [filter.key]: "" })}
+                  onClick={() => update(filter.remove)}
                   aria-label={`Remove filter: ${filter.label}`}
                 >
                   {filter.label} <X size={14} aria-hidden="true" />
@@ -627,6 +569,14 @@ export default function CatalogDiscovery({
             </li>
           </ul>
         )}
+        <SavedSearches
+          query={url}
+          suggestedName={
+            [params.get("q"), params.get("location")]
+              .filter(Boolean)
+              .join(" in ") || "All jobs"
+          }
+        />
         <label className="catalog-sort">
           <span>Sort by</span>
           <select
@@ -642,18 +592,6 @@ export default function CatalogDiscovery({
           </select>
         </label>
       </div>
-      {filtersOpen && (
-        <FilterPanel
-          key={url}
-          params={params}
-          employers={data?.employers || []}
-          onApply={(values) => {
-            setFiltersOpen(false);
-            update(values);
-          }}
-          onClear={clearFilters}
-        />
-      )}
       <div className="catalog-results-heading">
         <h2 aria-live="polite">
           {loading && !data
@@ -727,14 +665,27 @@ export default function CatalogDiscovery({
                       </h3>
                       <p className="catalog-row-employer">{job.employer}</p>
                       <p className="catalog-location">{locationLabel(job)}</p>
+                      <p className="catalog-row-facts">
+                        {rowFacts(job).join(" · ")}
+                      </p>
                       <p className="catalog-row-signal">
                         {job.saved && (
                           <span className="catalog-saved-badge">
                             <Check size={13} aria-hidden="true" /> Saved
                           </span>
                         )}
-                        <span>{signal}</span>
-                        {signal !== when && <small>{when}</small>}
+                        {signal !== when && signal !== salaryLabel(job) && (
+                          <span>{signal}</span>
+                        )}
+                        <small>{when}</small>
+                        {matches && job.companionFillable && (
+                          <small className="catalog-companion">
+                            Companion can fill
+                          </small>
+                        )}
+                        {job.topSkills?.length ? (
+                          <small>Skills: {job.topSkills.join(", ")}</small>
+                        ) : null}
                       </p>
                       {forYou && job.recommendation && (
                         <details className="catalog-match-details">
@@ -801,8 +752,8 @@ export default function CatalogDiscovery({
                 )}
                 {filters.map((filter) => (
                   <button
-                    key={filter.key}
-                    onClick={() => update({ [filter.key]: "" })}
+                    key={filter.label}
+                    onClick={() => update(filter.remove)}
                   >
                     Remove filter: {filter.label}
                   </button>
