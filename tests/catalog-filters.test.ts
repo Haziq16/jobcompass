@@ -9,7 +9,10 @@ import {
   saveCatalogJob,
 } from "../src/lib/catalog";
 import { splitExclusions } from "../src/lib/catalog-facet-filters";
-import { facetCounts } from "../src/lib/catalog-facet-counts";
+import {
+  facetCounts,
+  settleFacetCounts,
+} from "../src/lib/catalog-facet-counts";
 import { catalogSuggestions } from "../src/lib/catalog-suggest";
 import { relatedTitles } from "../src/data/title-synonyms";
 import {
@@ -244,6 +247,7 @@ test("option counts ignore their own filter and give up rather than slow the sea
     facetCounts(new URLSearchParams("q=nurse&experience=lead"), 0),
   );
   assert.equal(slow, null);
+  await settleFacetCounts();
 });
 
 test("related titles widen a search only visibly, and can be removed", async () => {

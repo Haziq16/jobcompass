@@ -31,6 +31,11 @@ export const COUNT_BUDGET_MS = 2500;
 const CACHE_MS = 60_000;
 const cache = new Map<string, { at: number; value: FacetCounts | null }>();
 export type FacetCounts = Record<string, Record<string, number>>;
+const running = new Set<Promise<unknown>>();
+/** Resolves when count queries that outlived their budget have finished. */
+export async function settleFacetCounts() {
+  await Promise.allSettled([...running]);
+}
 
 function withoutGroup(params: URLSearchParams, group: string) {
   const next = new URLSearchParams(params);
@@ -77,7 +82,8 @@ export async function facetCounts(
   ]).catch(() => null);
   clearTimeout(timer);
   // Slow queries are allowed to finish in the background but are not awaited.
-  work.catch(() => {});
+  const tracked = work.catch(() => {}).finally(() => running.delete(tracked));
+  running.add(tracked);
   if (cache.size > 500) cache.clear();
   cache.set(key, { at: Date.now(), value });
   return value;
