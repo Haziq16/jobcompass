@@ -1,13 +1,17 @@
 import { z } from "./zod";
 import { db } from "./db";
 import { workspaceId } from "./workspace-context";
-import {
-  matchCollection,
-  matchDeck,
-  matchSettings,
-  type DeckOptions,
-} from "./matches";
+import { matchDeck, matchSettings, type DeckOptions } from "./matches";
 import { safeUrl } from "./contracts";
+import {
+  applicationStages,
+  collection,
+  collectionCounts,
+  myJobRows,
+  type ApplicationStage,
+  type CollectionTab,
+  type MyJobRow,
+} from "./my-jobs";
 import type { VerdictRecord } from "./apply-verdict";
 
 export const jobWorkspaceTabs = [
@@ -18,7 +22,15 @@ export const jobWorkspaceTabs = [
   "applied",
   "interviews",
   "offers",
+  "applications",
+  "all",
 ] as const;
+/** Old tab names open the matching application stage. */
+const legacyStage: Record<string, ApplicationStage> = {
+  applied: "applied",
+  interviews: "interview",
+  offers: "offer",
+};
 export type JobWorkspaceTab = (typeof jobWorkspaceTabs)[number];
 export type WorkspaceOpportunity = {
   id: string;
@@ -30,6 +42,8 @@ export type WorkspaceOpportunity = {
   applyUrl: string | null;
   description?: string;
   detail?: string | null;
+  /** The merged My Jobs record (Phase 6) for every tab except matching. */
+  myJob?: MyJobRow;
   applicationId?: string | null;
   match?: Awaited<ReturnType<typeof matchDeck>>["jobs"][number];
   verdict?: RowVerdict | null;
@@ -92,28 +106,29 @@ export async function jobWorkspace(
   matchingAvailable: boolean,
 ) {
   const tab = z.enum(jobWorkspaceTabs).parse(params.get("tab") || "matching");
+  const stage =
+    legacyStage[tab] ||
+    (applicationStages.includes(params.get("stage") as ApplicationStage)
+      ? (params.get("stage") as ApplicationStage)
+      : null);
+  let cached: Promise<MyJobRow[]> | null = null;
+  const mine = () => (cached ||= myJobRows());
   const page = z.coerce
     .number()
     .int()
     .min(1)
     .max(10000)
     .parse(params.get("page") || 1);
-  const [pipeline, decisions, settings] = await Promise.all([
-    db.application.groupBy({ by: ["status"], _count: true }),
-    db.matchDecision.groupBy({ by: ["state"], _count: true }),
-    matchingAvailable ? matchSettings() : null,
-  ]);
-  const statusCount = (status: string) =>
-    pipeline.find((r) => r.status === status)?._count || 0;
-  const decisionCount = (state: string) =>
-    decisions.find((r) => r.state === state)?._count || 0;
-  const counts = {
-    queued: decisionCount("queued"),
-    saved: decisionCount("saved"),
-    passed: decisionCount("passed"),
-    applied: statusCount("Applied"),
-    interviews: statusCount("Interview"),
-    offers: statusCount("Offer"),
+  // Saved jobs and applications never wait for the matching deck (6.6): the
+  // deck is only read on the Matching tab.
+  const settings =
+    matchingAvailable && tab === "matching" ? await matchSettings() : null;
+  const merged = collectionCounts(await mine());
+  const counts: Record<string, number> = {
+    ...merged,
+    applied: merged.applied,
+    interviews: merged.interview,
+    offers: merged.offer,
   };
   async function loadPage(
     pageNumber: number,
@@ -142,65 +157,26 @@ export async function jobWorkspace(
         })),
       };
     }
-    if (["queued", "saved", "passed"].includes(tab)) {
-      const result = await matchCollection(tab, pageNumber);
-      return {
-        total: result.total,
-        rows: result.rows.map((row) => {
-          const snapshot = row.snapshot as {
-            title: string;
-            employer: string;
-            location?: string | null;
-            applyUrl: string;
-          };
-          return {
-            id: row.catalogId,
-            source: "catalog" as const,
-            title: snapshot.title,
-            employer: snapshot.employer,
-            location: snapshot.location || null,
-            applyUrl: row.available ? safeUrl(snapshot.applyUrl) : null,
-            status: row.application?.status || row.state,
-            applicationId: row.application?.id,
-          };
-        }),
-      };
-    }
-    const status = {
-      applied: "Applied",
-      interviews: "Interview",
-      offers: "Offer",
-    }[tab as "applied" | "interviews" | "offers"];
-    const applications = await db.application.findMany({
-      where: { status },
-      include: {
-        job: {
-          select: {
-            id: true,
-            title: true,
-            employer: true,
-            location: true,
-            description: true,
-          },
-        },
-      },
-      orderBy: { updatedAt: "desc" },
-      take: pageSize,
-      skip: (pageNumber - 1) * pageSize,
-    });
+    const rows = collection(
+      await mine(),
+      (legacyStage[tab] ? "applications" : tab) as CollectionTab,
+      stage,
+    );
     return {
-      total: statusCount(status),
-      rows: applications.map((app) => ({
-        id: app.job.id,
-        source: "workspace" as const,
-        title: app.job.title,
-        employer: app.job.employer,
-        location: app.job.location,
-        description: app.job.description || "",
-        applyUrl: null,
-        status: app.status,
-        applicationId: app.id,
-      })),
+      total: rows.length,
+      rows: rows
+        .slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
+        .map((row) => ({
+          id: row.id,
+          source: row.source,
+          title: row.title,
+          employer: row.employer,
+          location: row.location,
+          applyUrl: row.applyUrl,
+          status: row.stage,
+          applicationId: row.application?.id,
+          myJob: row,
+        })),
     };
   }
   const verdictFilter = params.get("verdict")
@@ -208,8 +184,12 @@ export async function jobWorkspace(
     : null;
   const sortByVerdict = params.get("sort") === "verdict";
   const verdicts = await latestVerdicts();
+  // A merged row has two identities: a review may be stored against either.
   const summaryFor = (row: WorkspaceOpportunity) =>
-    verdicts.get(`${row.source}:${row.id}`) || null;
+    verdicts.get(`${row.source}:${row.id}`) ||
+    (row.myJob?.catalogId && verdicts.get(`catalog:${row.myJob.catalogId}`)) ||
+    (row.myJob?.jobId && verdicts.get(`workspace:${row.myJob.jobId}`)) ||
+    null;
   let rows: WorkspaceOpportunity[] = [],
     total = 0,
     capped = false;
