@@ -2211,7 +2211,7 @@ try {
             if (
               !name(el) &&
               !(
-                el instanceof HTMLInputElement &&
+                el.tagName === "INPUT" &&
                 el.placeholder &&
                 el.getAttribute("aria-label")
               )
