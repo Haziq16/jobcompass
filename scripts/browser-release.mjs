@@ -648,7 +648,7 @@ try {
     .waitFor();
   check("Public account creation starts a personal workspace");
   await page
-    .getByRole("heading", { name: "3,005 available jobs", exact: true })
+    .getByRole("heading", { name: "Showing 1–30 of 3,005 jobs", exact: true })
     .waitFor();
   const user = await db.user.findUniqueOrThrow({
     where: { email: "alex@release.example" },
@@ -683,6 +683,88 @@ try {
     path: "test-results/release-discovery-desktop.png",
     fullPage: false,
   });
+  const viewport = page.viewportSize();
+  for (const selector of [
+    ".catalog-search input",
+    ".catalog-card:first-child h3",
+  ]) {
+    const box = await page.locator(selector).first().boundingBox();
+    assert.ok(
+      viewport && box && box.y + box.height <= viewport.height,
+      `${selector} is below the first desktop screen`,
+    );
+  }
+  await page.locator(".catalog-card h3 button").first().click();
+  await page.getByRole("dialog").waitFor();
+  const listBox = await page.locator(".catalog-grid").boundingBox();
+  const detailBox = await page.getByRole("dialog").boundingBox();
+  assert.ok(
+    listBox && detailBox && detailBox.x >= listBox.x + listBox.width - 1,
+    "Desktop detail sits beside the list",
+  );
+  // The list stays usable while the detail is open.
+  await page.locator(".catalog-card h3 button").nth(1).click();
+  await page.waitForURL((url) => url.searchParams.has("job"));
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  check(
+    "Desktop shows search and the first result in the first screen, with detail beside a usable list",
+  );
+  // In the fixture every "Data Analyst" is at the same employer, in London or
+  // New York: legitimate repeats that must stay distinguishable by place.
+  await page
+    .getByLabel("What are you looking for?", { exact: true })
+    .fill("Data Analyst");
+  await page.getByRole("button", { name: "Search jobs", exact: true }).click();
+  await page.waitForURL((url) => url.searchParams.get("q") === "Data Analyst");
+  const searchedHeading = page.getByRole("heading", {
+    name: /^Showing 1–\d+ of [\d,]+ jobs? matching your search$/,
+  });
+  await searchedHeading.waitFor();
+  const rowFacts = () =>
+    page.locator(".catalog-card").evaluateAll((cards) =>
+      cards.map((card) => ({
+        title: card.querySelector("h3")?.textContent?.trim(),
+        employer: card.querySelector(".catalog-row-employer")?.textContent,
+        place: card.querySelector(".catalog-location")?.textContent,
+      })),
+    );
+  const analysts = (await rowFacts()).filter(
+    (row) => row.title === "Data Analyst",
+  );
+  assert.ok(analysts.length > 1, "Repeated titles are present");
+  assert.ok(analysts.every((row) => row.employer && row.place));
+  assert.ok(new Set(analysts.map((row) => row.place)).size > 1);
+  await page.getByLabel("Where?", { exact: true }).fill("London");
+  await page.getByRole("button", { name: "Search jobs", exact: true }).click();
+  await page.waitForURL((url) => url.searchParams.get("location") === "London");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".catalog-card .catalog-location")].every(
+      (el) => el.textContent?.includes("London"),
+    ),
+  );
+  const countText = await searchedHeading.innerText();
+  await page.reload();
+  await page.getByRole("heading", { name: countText, exact: true }).waitFor();
+  assert.equal(
+    await page.getByLabel("Where?", { exact: true }).inputValue(),
+    "London",
+  );
+  await page.goBack();
+  await page.waitForURL(
+    (url) =>
+      !url.searchParams.has("location") &&
+      url.searchParams.get("q") === "Data Analyst",
+  );
+  await searchedHeading.waitFor();
+  await page.goBack();
+  await page.waitForURL((url) => !url.searchParams.has("q"));
+  await page
+    .getByRole("heading", { name: "Showing 1–30 of 3,005 jobs", exact: true })
+    .waitFor();
+  check(
+    "Title and location search survive reload and Back; repeated titles stay distinguishable by place",
+  );
   assert.ok(
     await page
       .locator(".catalog-card h3 button")
@@ -696,35 +778,47 @@ try {
   );
   await page.getByText("Page 2 of 101", { exact: true }).waitFor();
   check("Shared catalogue paginates more than 3,000 jobs in the database");
-  await page.locator(".catalog-filter-disclosure > summary").click();
   for (const platform of ["workable", "recruitee", "lever-eu"]) {
+    await page.getByRole("button", { name: /^Filters/ }).click();
     await page
       .getByRole("combobox", { name: "Job source", exact: true })
       .selectOption(platform);
+    await page
+      .getByRole("button", { name: "Apply filters", exact: true })
+      .click();
+    // Applying a filter starts again at page 1.
     await page.waitForURL(
-      (url) => url.searchParams.get("platform") === platform,
+      (url) =>
+        url.searchParams.get("platform") === platform &&
+        !url.searchParams.has("page"),
     );
     await page
-      .getByRole("heading", { name: "0 matching jobs", exact: true })
+      .getByRole("heading", { name: "No jobs match this search", exact: true })
       .waitFor();
   }
   await page
-    .getByRole("combobox", { name: "Job source", exact: true })
-    .selectOption("");
+    .getByRole("list", { name: "Active filters" })
+    .getByRole("button", {
+      name: "Remove filter: Source: Lever EU",
+      exact: true,
+    })
+    .click();
   await page.waitForURL((url) => !url.searchParams.has("platform"));
   await page
-    .getByRole("heading", { name: "3,005 available jobs", exact: true })
+    .getByRole("heading", { name: "Showing 1–30 of 3,005 jobs", exact: true })
     .waitFor();
-  await page.locator(".catalog-filter-disclosure > summary").click();
   check(
-    "Additional ATS source filters are selectable and never silently return unrelated source jobs",
+    "Additional ATS source filters apply explicitly, reset the page, clear by chip and never return unrelated source jobs",
   );
   await page
     .getByLabel("What are you looking for?", { exact: true })
     .fill("Kotlin");
   await page.getByRole("button", { name: "Search jobs", exact: true }).click();
   await page
-    .getByRole("heading", { name: "1 matching jobs", exact: true })
+    .getByRole("heading", {
+      name: "Showing 1–1 of 1 job matching your search",
+      exact: true,
+    })
     .waitFor();
   await page
     .getByRole("button", { name: "Kotlin Platform Engineer", exact: true })
@@ -794,7 +888,10 @@ try {
   await page.unroute(isCatalogList);
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await page
-    .getByRole("heading", { name: "1 matching jobs", exact: true })
+    .getByRole("heading", {
+      name: "Showing 1–1 of 1 job matching your search",
+      exact: true,
+    })
     .waitFor();
   check(
     "A gateway timeout page ends in a readable message with Retry and keeps the search",
@@ -830,12 +927,18 @@ try {
     .fill("Kotlin");
   await page.getByRole("button", { name: "Search jobs", exact: true }).click();
   await page
-    .getByRole("heading", { name: "1 matching jobs", exact: true })
+    .getByRole("heading", {
+      name: "Showing 1–1 of 1 job matching your search",
+      exact: true,
+    })
     .waitFor();
   await delay(3000);
   assert.equal(
     await page
-      .getByRole("heading", { name: "1 matching jobs", exact: true })
+      .getByRole("heading", {
+        name: "Showing 1–1 of 1 job matching your search",
+        exact: true,
+      })
       .count(),
     1,
   );
@@ -1740,7 +1843,7 @@ try {
     .getByRole("heading", { name: "Discover jobs", exact: true })
     .waitFor();
   await page
-    .getByRole("heading", { name: "3,005 available jobs", exact: true })
+    .getByRole("heading", { name: "Showing 1–30 of 3,005 jobs", exact: true })
     .waitFor();
   assert.ok(
     await page.evaluate(
@@ -1751,8 +1854,28 @@ try {
     path: "test-results/release-discovery-mobile.png",
     fullPage: false,
   });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  for (const selector of [
+    ".catalog-search input",
+    ".catalog-card:first-child h3",
+  ]) {
+    const box = await page.locator(selector).first().boundingBox();
+    assert.ok(
+      box && box.y + box.height <= 844,
+      `${selector} ends at ${box && box.y + box.height}px on a 390×844 phone`,
+    );
+  }
+  check(
+    "On a phone, the search box and the first result are in the first screen",
+  );
   await page.locator(".catalog-card h3 button").first().click();
   await page.getByRole("dialog").waitFor();
+  const sheet = await page.getByRole("dialog").boundingBox();
+  assert.ok(sheet && sheet.height >= 800, "Phone detail is full height");
+  await page.getByRole("button", { name: "Close job details" }).waitFor();
+  assert.ok(
+    await page.getByRole("dialog").getByText("Back to results").isVisible(),
+  );
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   check(
