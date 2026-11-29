@@ -52,6 +52,24 @@ model CatalogJob {
   skillKeys String[] @default([])
   skillKeysVersion Int @default(0)
   skillKeysHash String?
+  // Facts worked out from the listing text by src/lib/job-facets.ts (no AI).
+  // Null or "unknown" means the listing does not state it.
+  experienceLevel String?
+  yearsMin Int?
+  yearsMax Int?
+  workplace String?
+  remoteRegion String?
+  salaryMin Float?
+  salaryMax Float?
+  salaryCurrency String?
+  salaryPeriod String?
+  sponsorship String?
+  sponsorshipEvidence String?
+  languages String[] @default([])
+  education String?
+  jobFunction String?
+  facetsVersion Int @default(0)
+  facetsHash String?
   @@index([active,publishedAt])
   @@index([active,firstSeen])
   @@index([boardId,active])
