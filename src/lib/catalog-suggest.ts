@@ -22,7 +22,7 @@ export async function catalogSuggestions(
   const key = `${field}:${prefix}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
-  const like = prefix.replace(/[\%_]/g, "\$&") + "%";
+  const like = prefix.replace(/[\\%_]/g, "\\$&") + "%";
   const live = Prisma.sql`j.active=true AND b.enabled=true AND b."lastSuccessAt">(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')-INTERVAL '48 hours'`;
   const group = (kind: Suggestion["kind"], column: Prisma.Sql, limit: number) =>
     authDb.$queryRaw<{ value: string; count: number }[]>`
