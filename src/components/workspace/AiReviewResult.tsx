@@ -136,8 +136,18 @@ export function ReviewResult({
         </div>
       ) : (
         <>
-          {run.verdict && (
+          {run.verdict ? (
             <VerdictPanel record={run.verdict} reviewedAt={run.createdAt} />
+          ) : (
+            <section className="verdict-panel" aria-label="Should I apply?">
+              <h3>Should I apply?</h3>
+              <p>
+                This review was made before verdicts existed, so it has none.
+                The full report below is still valid. Opening it again never
+                sends another request; a verdict needs a new review, which uses
+                your AI key.
+              </p>
+            </section>
           )}
           {Boolean(run.report?.validation?.omittedEvidence) && (
             <div className="ai-validation-warning" role="status">
