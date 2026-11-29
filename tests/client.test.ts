@@ -127,7 +127,7 @@ test("a slow response ends at its deadline instead of spinning forever", async (
 test("a caller cancel is an AbortError, never a user-facing failure", async () => {
   hang();
   const controller = new AbortController();
-  const pending = api("catalog", "GET", undefined, {
+  const pending = api("catalog?cancelled", "GET", undefined, {
     signal: controller.signal,
   });
   controller.abort();
@@ -262,4 +262,44 @@ test("a save whose reply is lost is confirmed by re-reading, not replayed", asyn
   );
   assert.equal(refused.code, "listing_unavailable");
   assert.equal(reads, 0);
+});
+
+test("identical reads in flight share one request; a cancel only stops that caller", async () => {
+  let calls = 0;
+  let release: (r: Response) => void = () => {};
+  globalThis.fetch = () => {
+    calls++;
+    return new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+  };
+  const first = api<{ n: number }>("job-workspace?tab=saved");
+  const controller = new AbortController();
+  const second = api<{ n: number }>(
+    "job-workspace?tab=saved",
+    "GET",
+    undefined,
+    {
+      signal: controller.signal,
+    },
+  );
+  const third = api<{ n: number }>("job-workspace?tab=saved");
+  controller.abort();
+  await assert.rejects(second, { name: "AbortError" });
+  release(
+    new Response(JSON.stringify({ n: 1 }), { status: 200, headers: json }),
+  );
+  assert.deepEqual(await first, { n: 1 });
+  assert.deepEqual(await third, { n: 1 });
+  assert.equal(calls, 1);
+  // Writes are never shared.
+  globalThis.fetch = async () => {
+    calls++;
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: json,
+    });
+  };
+  await Promise.all([api("jobs", "POST", {}), api("jobs", "POST", {})]);
+  assert.equal(calls, 3);
 });

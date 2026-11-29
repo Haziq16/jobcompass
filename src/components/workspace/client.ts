@@ -117,11 +117,54 @@ export type ApiOptions = {
 /** Uploads get more time than a JSON write; parsing a large CV can be slow. */
 export const UPLOAD_TIMEOUT_MS = 120_000;
 
+const inFlight = new Map<string, Promise<unknown>>();
+
+/**
+ * Identical reads that are already running share one request. Each caller can
+ * still stop waiting with its own signal without cancelling the others.
+ */
+function sharedRead<T>(
+  key: string,
+  load: () => Promise<T>,
+  signal?: AbortSignal,
+) {
+  let shared = inFlight.get(key) as Promise<T> | undefined;
+  if (!shared) {
+    shared = load().finally(() => inFlight.delete(key));
+    inFlight.set(key, shared);
+  }
+  if (!signal) return shared;
+  return new Promise<T>((resolve, reject) => {
+    if (signal.aborted)
+      return reject(new DOMException("Aborted", "AbortError"));
+    const stop = () => reject(new DOMException("Aborted", "AbortError"));
+    signal.addEventListener("abort", stop, { once: true });
+    shared!
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", stop));
+  });
+}
+
 export async function api<T>(
   path: string,
   method = "GET",
   data?: unknown,
   options: ApiOptions = {},
+): Promise<T> {
+  if (method === "GET" && !data)
+    return sharedRead(
+      `${options.retry === false ? "once" : "retry"}:${options.timeoutMs ?? ""}:${path}`,
+      () => readWithRetry<T>(path, options),
+      options.signal,
+    );
+  return readWithRetry<T>(path, options, method, data);
+}
+
+async function readWithRetry<T>(
+  path: string,
+  options: ApiOptions,
+  method = "GET",
+  data?: unknown,
 ): Promise<T> {
   const attempt = () =>
     send<T>(
@@ -132,7 +175,8 @@ export async function api<T>(
         body: data ? JSON.stringify(data) : undefined,
       },
       options.timeoutMs ?? requestTimeout(path, method),
-      options.signal,
+      // A shared read is cancelled per caller in sharedRead(), not here.
+      method === "GET" ? undefined : options.signal,
     );
   // Reads get one automatic retry after a brief outage. Writes are never
   // replayed here: see writeThenConfirm().
@@ -141,7 +185,7 @@ export async function api<T>(
     return await attempt();
   } catch (error) {
     if (!isRetryableRead(error)) throw error;
-    await wait(retryDelayMs(error as ApiError), options.signal);
+    await wait(retryDelayMs(error as ApiError));
     return attempt();
   }
 }
