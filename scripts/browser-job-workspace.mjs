@@ -11,7 +11,8 @@ import { cvLayoutFixture } from "./cv-layout-fixture.mjs";
 import { inspectDocx } from "../src/lib/docx-template.ts";
 import { originalText } from "../src/lib/original-cv-contracts.ts";
 import { resumeChecks } from "../src/lib/resume-checks.ts";
-const policyMessage = /content.security.policy|permissions.policy|\[report only\]/i;
+const policyMessage =
+  /content.security.policy|permissions.policy|\[report only\]/i;
 const policyReports = [];
 // Known, documented report-only exception (docs/security-headers.md): the
 // DOCX preview bundle (docx-preview -> jszip -> stream/util browser shims) runs
@@ -372,10 +373,18 @@ try {
   await page.locator(".preparation-ats > summary").click();
   await page.getByRole("button", { name: "Parsed CV", exact: true }).click();
   await page.locator(".ats-parser-preview").getByText(/^DOCX/).waitFor();
-  await page.locator(".ats-fields").getByText("Alex Morgan", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Show source", exact: true }).first().click();
+  await page
+    .locator(".ats-fields")
+    .getByText("Alex Morgan", { exact: true })
+    .waitFor();
+  await page
+    .getByRole("button", { name: "Show source", exact: true })
+    .first()
+    .click();
   await page.locator(".ats-lines li:focus").waitFor();
-  check("Saved original CV exposes parsed fields and keyboard-focusable source evidence without a model call");
+  check(
+    "Saved original CV exposes parsed fields and keyboard-focusable source evidence without a model call",
+  );
   await page
     .getByLabel("I’ve checked this CV and the information is accurate.")
     .check();
@@ -392,21 +401,43 @@ try {
     .getByRole("button", { name: "Use this CV for application" })
     .waitFor();
   await page.getByRole("button", { name: "ATS check", exact: true }).click();
-  await page.getByText("Exported file text verified", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Job requirements", exact: true }).click();
+  await page
+    .getByText("Exported file text verified", { exact: true })
+    .waitFor();
+  await page
+    .getByRole("button", { name: "Job requirements", exact: true })
+    .click();
   await page.locator(".ats-requirements article").first().waitFor();
-  await page.getByRole("button", { name: "Findings & fixes", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Findings & fixes", exact: true })
+    .click();
   await page.locator(".ats-detailed").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "test-results/ats-desktop.png", fullPage: false });
+  await page.screenshot({
+    path: "test-results/ats-desktop.png",
+    fullPage: false,
+  });
   await snapshot(page, "ats-report");
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-  await page.screenshot({ path: "test-results/ats-phone.png", fullPage: false });
-  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  );
+  await page.screenshot({
+    path: "test-results/ats-phone.png",
+    fullPage: false,
+  });
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+  });
   await page.screenshot({ path: "test-results/ats-dark.png", fullPage: false });
-  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "light";
+  });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  check("Tailored Word ATS view verifies the exact export, shows job requirements and renders in phone/dark layouts");
+  check(
+    "Tailored Word ATS view verifies the exact export, shows job requirements and renders in phone/dark layouts",
+  );
   check(
     "CV review explicitly carries selected keyword evidence and saved provider settings",
   );
@@ -565,18 +596,21 @@ try {
   assert.equal(publicSignup.status(), 200);
   const visitorPage = await visitor.newPage();
   await visitorPage.goto(origin + "/my-jobs");
+  // Without the matching preview, My Jobs opens on Saved, with no Matching tab.
   await visitorPage
-    .getByRole("heading", { name: "Find your next opportunity" })
+    .getByRole("heading", { name: "No jobs here yet" })
     .waitFor();
-  await visitorPage.getByRole("link", { name: /^Applied/ }).click();
+  assert.equal(
+    await visitorPage.getByRole("link", { name: "Matching jobs", exact: true }).count(),
+    0,
+  );
+  await visitorPage.getByRole("link", { name: /^Applications/ }).click();
   await visitorPage
     .getByRole("heading", { name: "No jobs here yet" })
     .waitFor();
   assert.equal(await visitorPage.locator(".job-workspace-row").count(), 0);
   await visitor.close();
-  check(
-    "Public accounts get catalogue and private pipeline access",
-  );
+  check("Public accounts get catalogue and private pipeline access");
   errors.push(...(await unexpectedPolicyReports()));
   assert.deepEqual(errors, []);
   await writeFile(

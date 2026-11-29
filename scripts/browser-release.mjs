@@ -1070,7 +1070,7 @@ try {
       .click();
   await page.getByRole("link", { name: "My Jobs", exact: true }).click();
   await page.waitForURL(/my-jobs/);
-  await page.getByRole("link", { name: "All jobs", exact: true }).click();
+  await page.getByRole("link", { name: "Job library", exact: true }).click();
   await page
     .getByRole("button", { name: /Product Designer/ })
     .first()
@@ -1988,7 +1988,7 @@ try {
       .click();
   await page.getByRole("link", { name: "My Jobs", exact: true }).click();
   await page.waitForURL(/my-jobs/);
-  await page.getByRole("link", { name: "All jobs", exact: true }).click();
+  await page.getByRole("link", { name: "Job library", exact: true }).click();
   assert.equal(
     await page
       .getByRole("button", { name: "Open navigation", exact: true })
