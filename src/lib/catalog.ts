@@ -4,8 +4,11 @@ import { facetColumns } from "./job-facets";
 import {
   facetFilterSql,
   hiddenStateSql,
+  listParam,
   splitExclusions,
 } from "./catalog-facet-filters";
+import { relatedTitles } from "../data/title-synonyms";
+import { fillTarget } from "./application-fill-contracts";
 import {
   catalogBudget,
   catalogCapacity,
@@ -342,6 +345,22 @@ export async function refreshCatalog(request: typeof fetch = fetch) {
   };
 }
 
+/**
+ * The full-text query: the person's words (with the existing developer/engineer
+ * variants) plus any related titles that are shown as "Also searching" chips.
+ */
+export function relatedForSearch(q: string, params: URLSearchParams) {
+  if (params.get("related") === "off") return [];
+  return relatedTitles(q, listParam(params, "notRelated", undefined, 20));
+}
+function searchText(q: string, params: URLSearchParams) {
+  const related = relatedForSearch(q, params);
+  return [
+    smartQuery(q),
+    ...related.map((t) => `"${t.replace(/"/g, "")}"`),
+  ].join(" OR ");
+}
+
 export function catalogFilters(params: URLSearchParams) {
   // "-word" terms are exclusions (title-only by default), not part of the text query.
   const q = splitExclusions((params.get("q") || "").trim().slice(0, 200)).query;
@@ -356,7 +375,7 @@ export function catalogFilters(params: URLSearchParams) {
   ];
   if (q)
     clauses.push(
-      Prisma.sql`${catalogFtsSql("j")} @@ websearch_to_tsquery('simple',${smartQuery(q)})`,
+      Prisma.sql`${catalogFtsSql("j")} @@ websearch_to_tsquery('simple',${searchText(q, params)})`,
     );
   for (const [term, pattern] of [
     ["C++", "(^|[^a-z0-9])c\\+\\+($|[^a-z0-9])"],
@@ -421,7 +440,7 @@ export async function listCatalog(
   ).query;
   // The indexed full-text predicate still searches descriptions. Rank short
   // title/company fields; description-only matches use the honest date tie-break.
-  const relevance = Prisma.sql`ts_rank_cd(setweight(to_tsvector('simple',j.title),'A') || setweight(to_tsvector('simple',j.employer),'B'),websearch_to_tsquery('simple',${smartQuery(query)}))`;
+  const relevance = Prisma.sql`ts_rank_cd(setweight(to_tsvector('simple',j.title),'A') || setweight(to_tsvector('simple',j.employer),'B'),websearch_to_tsquery('simple',${searchText(query, params)}))`;
   const requested = Number(params.get("page"));
   const page =
     Number.isSafeInteger(requested) && requested > 0
@@ -481,6 +500,15 @@ export async function listCatalog(
       discoveredAfterBaseline: true,
       sourceUrl: true,
       applyUrl: true,
+      experienceLevel: true,
+      workplace: true,
+      remoteRegion: true,
+      salaryMin: true,
+      salaryMax: true,
+      salaryCurrency: true,
+      salaryPeriod: true,
+      sponsorship: true,
+      skillKeys: true,
       board: { select: { platform: true, lastSuccessAt: true } },
     },
   });
@@ -502,9 +530,11 @@ export async function listCatalog(
     jobs: ids.map(({ id }) => {
       const j = rowsById.get(id)!;
       const p = personalById.get(j.providerId);
-      const { description, department, ...listing } = j;
+      const { description, department, skillKeys, ...listing } = j;
       return {
         ...listing,
+        topSkills: skillKeys.slice(0, 3),
+        companionFillable: Boolean(fillTarget(j.applyUrl)),
         recommendation: recommendationReasons(
           {
             ...listing,
@@ -517,6 +547,7 @@ export async function listCatalog(
       };
     }),
     total,
+    related: relatedForSearch(query, params),
     personalization: {
       active: useProfile,
       hasSignals: Boolean(
