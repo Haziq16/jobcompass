@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Download, ArrowUpRight, RefreshCw } from "lucide-react";
-import { api, errorText, useResource } from "./client";
+import { api, ApiError, errorText, useResource } from "./client";
 import { useMatchAccess } from "./MatchAccess";
 import type { fillSetup, startFill } from "@/lib/application-filling";
 import ApplicationRecovery from "./ApplicationRecovery";
@@ -27,25 +27,25 @@ function connect(id: string, message: unknown) {
       }
     ).chrome?.runtime;
     if (!runtime) {
-      reject(new Error("companion_missing"));
+      reject(new ApiError("companion_missing", 0));
       return;
     }
     const timer = setTimeout(
-      () => reject(new Error("companion_missing")),
+      () => reject(new ApiError("companion_missing", 0)),
       5000,
     );
     try {
       runtime.sendMessage(id, message, (result) => {
         clearTimeout(timer);
         if (runtime.lastError || !result?.ok) {
-          reject(new Error(result?.error || "companion_missing"));
+          reject(new ApiError(result?.error || "companion_missing", 0));
           return;
         }
         resolve(result);
       });
     } catch {
       clearTimeout(timer);
-      reject(new Error("companion_missing"));
+      reject(new ApiError("companion_missing", 0));
     }
   });
 }
@@ -127,7 +127,7 @@ function Workspace({
     let grant: Grant | null = null;
     try {
       const extension = await connect(data.companionId, { action: "jc-ping" });
-      if (extension.version !== "2.2.0") throw new Error("companion_missing");
+      if (extension.version !== "2.2.0") throw new ApiError("companion_missing", 0);
       grant = await api<Grant>("application-fill/start", "POST", {
         catalogId,
         resumeAssetId: resume || data.resumes[0]?.id,
