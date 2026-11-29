@@ -590,3 +590,14 @@ model ApplicationFillSession {
  @@unique([workspaceId,id])
  @@index([workspaceId,catalogId,createdAt])
 }
+// A Discover search the person saved (Phase 4.8). Private to the account.
+model SavedSearch {
+  id String @id @default(cuid())
+  workspaceId String
+  name String
+  query String
+  lastViewedAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([workspaceId,updatedAt])
+}

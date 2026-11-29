@@ -10,6 +10,14 @@ import {
 } from "../src/lib/catalog";
 import { splitExclusions } from "../src/lib/catalog-facet-filters";
 import { facetCounts } from "../src/lib/catalog-facet-counts";
+import { catalogSuggestions } from "../src/lib/catalog-suggest";
+import { relatedTitles } from "../src/data/title-synonyms";
+import {
+  createSavedSearch,
+  deleteSavedSearch,
+  listSavedSearches,
+  updateSavedSearch,
+} from "../src/lib/saved-searches";
 if (
   process.env.JOBCOMPASS_TEST !== "true" ||
   !process.env.DATABASE_URL?.includes("/jobcompass_test")
@@ -58,7 +66,7 @@ const ids = new Map<number, string>();
 beforeEach(async () => {
   process.env.APP_ACCESS = "local";
   await authDb.$executeRawUnsafe(
-    'TRUNCATE TABLE "CatalogBoard", "CatalogJob", "CatalogSync", "Job", "MatchDecision" CASCADE',
+    'TRUNCATE TABLE "CatalogBoard", "CatalogJob", "CatalogSync", "Job", "MatchDecision", "SavedSearch" CASCADE',
   );
   await authDb.catalogBoard.create({ data: board });
   const jobs = parseCatalog(
@@ -236,4 +244,85 @@ test("option counts ignore their own filter and give up rather than slow the sea
     facetCounts(new URLSearchParams("q=nurse&experience=lead"), 0),
   );
   assert.equal(slow, null);
+});
+
+test("related titles widen a search only visibly, and can be removed", async () => {
+  const shown = await inWorkspace("alice", () =>
+    listCatalog(new URLSearchParams("q=software engineer")),
+  );
+  assert.deepEqual(shown.related, ["software developer", "programmer"]);
+  const trimmed = await inWorkspace("alice", () =>
+    listCatalog(
+      new URLSearchParams("q=software engineer&notRelated=programmer"),
+    ),
+  );
+  assert.deepEqual(trimmed.related, ["software developer"]);
+  const off = await inWorkspace("alice", () =>
+    listCatalog(new URLSearchParams("q=software engineer&related=off")),
+  );
+  assert.deepEqual(off.related, []);
+  assert.deepEqual(relatedTitles("Nurse"), ["registered nurse", "staff nurse"]);
+  assert.deepEqual(relatedTitles("underwater basket weaver"), []);
+});
+
+test("type-ahead suggests titles, companies and places by prefix", async () => {
+  const titlesFound = await catalogSuggestions("sen");
+  assert.deepEqual(
+    titlesFound
+      .filter((s) => s.kind === "title")
+      .map((s) => s.value)
+      .sort(),
+    ["Senior Nurse", "Senior Software Engineer"],
+  );
+  assert.ok(
+    (await catalogSuggestions("facet")).some((s) => s.kind === "company"),
+  );
+  const places = await catalogSuggestions("lon", "location");
+  assert.deepEqual(
+    places.map((s) => s.value),
+    ["London, UK (Hybrid)"],
+  );
+  assert.deepEqual(await catalogSuggestions("s"), []);
+});
+
+test("saved searches are private, count new jobs and survive rename", async () => {
+  const saved = await inWorkspace("alice", () =>
+    createSavedSearch({
+      name: "Senior roles",
+      query: "?experience=senior&page=4&job=abc",
+    }),
+  );
+  assert.equal(saved.query, "experience=senior");
+  // Nothing is new yet: every fixture job was found before the save.
+  await authDb.catalogJob.updateMany({
+    data: { firstSeen: new Date(Date.now() - 3600_000) },
+  });
+  let [row] = await inWorkspace("alice", () => listSavedSearches());
+  assert.equal(row.newCount, 0);
+  await authDb.catalogJob.updateMany({
+    where: { title: "Senior Nurse" },
+    data: { firstSeen: new Date(Date.now() + 1000) },
+  });
+  [row] = await inWorkspace("alice", () => listSavedSearches());
+  assert.equal(row.newCount, 1);
+  await inWorkspace("alice", () =>
+    updateSavedSearch({ id: saved.id, viewed: true }),
+  );
+  await inWorkspace("alice", () =>
+    updateSavedSearch({ id: saved.id, name: "Seniors" }),
+  );
+  [row] = await inWorkspace("alice", () => listSavedSearches());
+  assert.equal(row.name, "Seniors");
+  // Bob cannot see, rename or delete Alice's search.
+  assert.deepEqual(await inWorkspace("bob", () => listSavedSearches()), []);
+  await assert.rejects(
+    inWorkspace("bob", () => updateSavedSearch({ id: saved.id, name: "Mine" })),
+    /not_found/,
+  );
+  await assert.rejects(
+    inWorkspace("bob", () => deleteSavedSearch(saved.id)),
+    /not_found/,
+  );
+  await inWorkspace("alice", () => deleteSavedSearch(saved.id));
+  assert.deepEqual(await inWorkspace("alice", () => listSavedSearches()), []);
 });

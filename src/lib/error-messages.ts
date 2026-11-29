@@ -445,6 +445,16 @@ const appErrors = {
     "This changed in another tab or device. Reload to use the latest version.",
     "reload",
   ),
+  saved_search_limit: e(
+    "You have the most saved searches allowed. Delete one to save another.",
+    "edit_input",
+  ),
+  source_rate_limited: e(
+    "The employer feed asked us to slow down. It will be checked again later.",
+  ),
+  source_unavailable: e(
+    "The employer feed could not be reached. It will be checked again later.",
+  ),
   salary_units_required: e(
     "Choose a currency and pay period for the salary.",
     "edit_input",
