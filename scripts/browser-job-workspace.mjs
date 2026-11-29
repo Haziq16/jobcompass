@@ -609,6 +609,12 @@ try {
     .getByRole("heading", { name: "No jobs here yet" })
     .waitFor();
   assert.equal(await visitorPage.locator(".job-workspace-row").count(), 0);
+  // Without AI, preparation is a complete manual path, never a dead end.
+  await visitorPage.goto(origin + "/prepare?source=catalog&jobId=" + "a".repeat(64));
+  await visitorPage
+    .getByRole("heading", { name: "Prepare this application yourself" })
+    .waitFor();
+  await visitorPage.getByRole("link", { name: "Back to this job" }).waitFor();
   await visitor.close();
   check("Public accounts get catalogue and private pipeline access");
   errors.push(...(await unexpectedPolicyReports()));

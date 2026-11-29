@@ -38,15 +38,38 @@ export default function ApplicationPreparation() {
         <Link href="/my-jobs">Find a job</Link>
       </section>
     );
+  // Without AI there is still a complete manual path (7.3).
   if (!enabled)
     return (
-      <section className="job-workspace-empty">
-        <h1>Application preparation</h1>
+      <section className="preparation-manual" aria-labelledby="manual-title">
+        <h1 id="manual-title">Prepare this application yourself</h1>
         <p>
-          AI preparation is currently an owner preview. Your saved jobs and
-          application tracking remain available.
+          AI preparation is not switched on for this account. Everything below
+          works without it, and nothing is sent anywhere.
         </p>
-        <Link href="/applications">Open Applications</Link>
+        <ol>
+          <li>
+            Check your CV and details in <Link href="/profile">Profile</Link>.
+          </li>
+          <li>
+            Open the employer form from{" "}
+            <Link href={`/my-jobs?tab=all&job=${encodeURIComponent(jobId)}`}>
+              this job in My Jobs
+            </Link>{" "}
+            and read what they ask for.
+          </li>
+          <li>Fill in and submit the form yourself on the employer’s site.</li>
+          <li>
+            Come back to My Jobs and choose <strong>Mark as Applied</strong>.
+            JobCompass records it; it never submits for you.
+          </li>
+        </ol>
+        <Link
+          className="job-workspace-primary"
+          href={`/my-jobs?tab=all&job=${encodeURIComponent(jobId)}`}
+        >
+          Back to this job
+        </Link>
       </section>
     );
   return (
@@ -212,6 +235,11 @@ function Preparation({
           </button>
         ))}
       </nav>
+      <ProgressSummary
+        data={data}
+        reviewed={reviewed}
+        tailored={Boolean(params.get("preparedCv"))}
+      />
       {(error || context.error) && (
         <p role="alert" className="job-workspace-message">
           {error || context.error}
@@ -499,5 +527,60 @@ function Preparation({
         </section>
       )}
     </div>
+  );
+}
+
+const reviewStates: Record<string, string> = {
+  succeeded: "Review ready",
+  pending: "Review still running",
+  failed: "Last review failed",
+};
+/** Where this application stands (7.1): what exists, what is optional, what is left. */
+function ProgressSummary({
+  data,
+  reviewed,
+  tailored,
+}: {
+  data: Context;
+  reviewed: boolean;
+  tailored: boolean;
+}) {
+  const original = data.resumes.find((r) => r.id === data.selected?.id);
+  const review = data.reviews[0];
+  const left = [
+    !data.selected && "choose a CV",
+    data.selected && !reviewed && "confirm the CV text is accurate",
+    "open the employer form and submit it yourself",
+    "mark it as Applied in My Jobs",
+  ].filter(Boolean) as string[];
+  return (
+    <section
+      className="preparation-progress"
+      aria-label="Where this application stands"
+    >
+      <dl>
+        <div>
+          <dt>Original CV</dt>
+          <dd>
+            {original
+              ? `${original.name}${original.isDefault ? " (default)" : ""} · never changed`
+              : "None chosen yet"}
+          </dd>
+        </div>
+        <div>
+          <dt>This job’s CV</dt>
+          <dd>{tailored ? "Tailored version saved" : "Not made (optional)"}</dd>
+        </div>
+        <div>
+          <dt>AI review</dt>
+          <dd>
+            {review
+              ? `${reviewStates[review.state] || review.state} · ${new Date(review.createdAt).toLocaleDateString()}`
+              : "Not run (optional, uses your AI key)"}
+          </dd>
+        </div>
+      </dl>
+      <p>Still to do: {left.join(" · ")}.</p>
+    </section>
   );
 }

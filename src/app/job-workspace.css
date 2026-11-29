@@ -609,3 +609,39 @@
   min-width: 44px;
   justify-content: center;
 }
+
+/* Phase 7: where an application stands, and the manual path without AI. */
+.preparation-progress {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border: 1px solid var(--release-line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.preparation-progress dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 16px;
+  margin: 0 0 8px;
+}
+.preparation-progress dt {
+  color: var(--release-muted);
+  font-size: 12px;
+}
+.preparation-progress dd {
+  margin: 2px 0 0;
+  color: var(--release-ink);
+}
+.preparation-progress p {
+  margin: 0;
+  color: var(--release-muted);
+}
+.preparation-manual {
+  max-width: 640px;
+}
+.preparation-manual ol {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+  margin: 16px 0 20px;
+}
