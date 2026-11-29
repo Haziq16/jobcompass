@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
 import { timed } from "./request-context";
+import { facetColumns } from "./job-facets";
+import {
+  facetFilterSql,
+  hiddenStateSql,
+  splitExclusions,
+} from "./catalog-facet-filters";
 import {
   catalogBudget,
   catalogCapacity,
@@ -105,6 +111,7 @@ export async function publishCatalogBoard(
             ...job,
             skillKeys: catalogSkillKeys(searchText),
             skillKeysVersion: CATALOG_SKILL_VERSION,
+            ...facetColumns(job),
           })),
         );
         // "searchText" is no longer stored (see catalog-text.ts); always ''.
@@ -112,22 +119,33 @@ export async function publishCatalogBoard(
         INSERT INTO "CatalogJob" (
           "id","boardId","providerId","title","employer","location","country","remote",
           "employmentType","department","description","salaryText","sourceUrl","applyUrl",
-          "publishedAt","firstSeen","lastChangedAt","discoveredAfterBaseline","active","hash","searchText","skillKeys","skillKeysVersion","skillKeysHash"
+          "publishedAt","firstSeen","lastChangedAt","discoveredAfterBaseline","active","hash","searchText","skillKeys","skillKeysVersion","skillKeysHash",
+          "experienceLevel","yearsMin","yearsMax","workplace","remoteRegion","salaryMin","salaryMax","salaryCurrency","salaryPeriod",
+          "sponsorship","sponsorshipEvidence","languages","education","jobFunction","facetsVersion","facetsHash"
         ) SELECT j.id,${boardId},j."providerId",j.title,j.employer,j.location,j.country,j.remote,
           j."employmentType",j.department,j.description,j."salaryText",j."sourceUrl",j."applyUrl",
-          j."publishedAt",${now.toISOString()}::timestamp,${now.toISOString()}::timestamp,${baseline},true,j.hash,'',j."skillKeys",j."skillKeysVersion",j.hash
+          j."publishedAt",${now.toISOString()}::timestamp,${now.toISOString()}::timestamp,${baseline},true,j.hash,'',j."skillKeys",j."skillKeysVersion",j.hash,
+          j."experienceLevel",j."yearsMin",j."yearsMax",j.workplace,j."remoteRegion",j."salaryMin",j."salaryMax",j."salaryCurrency",j."salaryPeriod",
+          j.sponsorship,j."sponsorshipEvidence",coalesce(j.languages,ARRAY[]::text[]),j.education,j."jobFunction",j."facetsVersion",j.hash
         FROM jsonb_to_recordset(${json}::jsonb) AS j(
           id text,"providerId" text,title text,employer text,location text,country text,remote boolean,
           "employmentType" text,department text,description text,"salaryText" text,"sourceUrl" text,
-          "applyUrl" text,"publishedAt" timestamp,hash text,"skillKeys" text[],"skillKeysVersion" int
+          "applyUrl" text,"publishedAt" timestamp,hash text,"skillKeys" text[],"skillKeysVersion" int,
+          "experienceLevel" text,"yearsMin" int,"yearsMax" int,workplace text,"remoteRegion" text,"salaryMin" float8,"salaryMax" float8,
+          "salaryCurrency" text,"salaryPeriod" text,sponsorship text,"sponsorshipEvidence" text,languages text[],education text,"jobFunction" text,"facetsVersion" int
         ) ON CONFLICT ("id") DO UPDATE SET
           "title"=EXCLUDED."title","employer"=EXCLUDED."employer","location"=EXCLUDED."location",
           "country"=EXCLUDED."country","remote"=EXCLUDED."remote","employmentType"=EXCLUDED."employmentType",
           "department"=EXCLUDED."department","description"=EXCLUDED."description","salaryText"=EXCLUDED."salaryText",
           "sourceUrl"=EXCLUDED."sourceUrl","applyUrl"=EXCLUDED."applyUrl","publishedAt"=EXCLUDED."publishedAt",
           "lastChangedAt"=CASE WHEN "CatalogJob"."hash" IS DISTINCT FROM EXCLUDED."hash" OR NOT "CatalogJob"."active" THEN EXCLUDED."lastChangedAt" ELSE "CatalogJob"."lastChangedAt" END,
-          "active"=true,"hash"=EXCLUDED."hash","searchText"='',"skillKeys"=EXCLUDED."skillKeys","skillKeysVersion"=EXCLUDED."skillKeysVersion","skillKeysHash"=EXCLUDED."hash"
-        WHERE "CatalogJob"."hash" IS DISTINCT FROM EXCLUDED."hash" OR NOT "CatalogJob"."active" OR "CatalogJob"."skillKeysVersion"<EXCLUDED."skillKeysVersion" OR "CatalogJob"."skillKeysHash" IS DISTINCT FROM EXCLUDED."hash"
+          "active"=true,"hash"=EXCLUDED."hash","searchText"='',"skillKeys"=EXCLUDED."skillKeys","skillKeysVersion"=EXCLUDED."skillKeysVersion","skillKeysHash"=EXCLUDED."hash",
+          "experienceLevel"=EXCLUDED."experienceLevel","yearsMin"=EXCLUDED."yearsMin","yearsMax"=EXCLUDED."yearsMax",
+          "workplace"=EXCLUDED."workplace","remoteRegion"=EXCLUDED."remoteRegion","salaryMin"=EXCLUDED."salaryMin",
+          "salaryMax"=EXCLUDED."salaryMax","salaryCurrency"=EXCLUDED."salaryCurrency","salaryPeriod"=EXCLUDED."salaryPeriod",
+          "sponsorship"=EXCLUDED."sponsorship","sponsorshipEvidence"=EXCLUDED."sponsorshipEvidence","languages"=EXCLUDED."languages",
+          "education"=EXCLUDED."education","jobFunction"=EXCLUDED."jobFunction","facetsVersion"=EXCLUDED."facetsVersion","facetsHash"=EXCLUDED."hash"
+        WHERE "CatalogJob"."hash" IS DISTINCT FROM EXCLUDED."hash" OR NOT "CatalogJob"."active" OR "CatalogJob"."skillKeysVersion"<EXCLUDED."skillKeysVersion" OR "CatalogJob"."skillKeysHash" IS DISTINCT FROM EXCLUDED."hash" OR "CatalogJob"."facetsVersion"<EXCLUDED."facetsVersion" OR "CatalogJob"."facetsHash" IS DISTINCT FROM EXCLUDED."hash"
       `;
       }
       // Jobs missing from the complete snapshot have closed.
@@ -325,7 +343,8 @@ export async function refreshCatalog(request: typeof fetch = fetch) {
 }
 
 export function catalogFilters(params: URLSearchParams) {
-  const q = (params.get("q") || "").trim().slice(0, 200);
+  // "-word" terms are exclusions (title-only by default), not part of the text query.
+  const q = splitExclusions((params.get("q") || "").trim().slice(0, 200)).query;
   const location = (params.get("location") || "").trim().slice(0, 120);
   const employer = (params.get("employer") || "").slice(0, 120);
   const platform = params.get("platform");
@@ -373,6 +392,17 @@ export function catalogFilters(params: URLSearchParams) {
         : Prisma.sql`j."publishedAt">=${cutoff.toISOString()}::timestamp`,
     );
   }
+  clauses.push(...facetFilterSql(params));
+  // Hiding saved/applied/skipped jobs joins only this account's own rows.
+  if (params.get("hide")) {
+    let workspace: string | null = null;
+    try {
+      workspace = workspaceId();
+    } catch {
+      workspace = null;
+    }
+    if (workspace) clauses.push(...hiddenStateSql(params, workspace));
+  }
   return Prisma.sql`${Prisma.join(clauses, " AND ")}`;
 }
 export async function listCatalog(
@@ -386,7 +416,9 @@ export async function listCatalog(
     : catalogFilters(params);
   const personalization = profileOverride || (await recommendationProfile());
   const useProfile = params.get("forYou") === "true";
-  const query = (params.get("q") || "").trim().slice(0, 200);
+  const query = splitExclusions(
+    (params.get("q") || "").trim().slice(0, 200),
+  ).query;
   // The indexed full-text predicate still searches descriptions. Rank short
   // title/company fields; description-only matches use the honest date tie-break.
   const relevance = Prisma.sql`ts_rank_cd(setweight(to_tsvector('simple',j.title),'A') || setweight(to_tsvector('simple',j.employer),'B'),websearch_to_tsquery('simple',${smartQuery(query)}))`;
