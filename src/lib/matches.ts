@@ -170,7 +170,18 @@ export function preferenceWhere(p: MatchPreferences, profile: SearchProfile) {
     " AND ",
   )}`;
 }
-export async function matchDeck(params: URLSearchParams) {
+export type DeckOptions = {
+  /** Only these catalogue jobs (for a verdict filter). */
+  onlyIds?: string[];
+  /** Never these jobs (jobs without a verdict). */
+  excludeIds?: string[];
+  /** Rank these first, in this order (verdict score, highest first). */
+  boostIds?: string[];
+};
+export async function matchDeck(
+  params: URLSearchParams,
+  options: DeckOptions = {},
+) {
   const p = await preferences();
   const base = await recommendationProfile();
   const profile: SearchProfile = {
@@ -199,7 +210,15 @@ export async function matchDeck(params: URLSearchParams) {
     excluded: p.excluded,
   };
   const workspace = workspaceId();
-  const where = Prisma.sql`${preferenceWhere(p, profile)} AND NOT EXISTS (SELECT 1 FROM "MatchDecision" d WHERE d."workspaceId"=${workspace} AND d.state<>'undone' AND (d."catalogId"=j.id OR d."applyUrl"=j."applyUrl")) AND NOT EXISTS (SELECT 1 FROM "JobSource" s JOIN "Job" x ON x.id=s."jobId" AND x."workspaceId"=s."workspaceId" WHERE s."workspaceId"=${workspace} AND (s."providerId"=j."providerId" OR s."primaryUrl"=j."applyUrl") AND (EXISTS(SELECT 1 FROM "SavedJob" z WHERE z."jobId"=x.id AND z."workspaceId"=${workspace}) OR EXISTS(SELECT 1 FROM "Application" a WHERE a."jobId"=x.id AND a."workspaceId"=${workspace})))`;
+  // Each exclusion is a plain equality so Postgres can use a hashed anti-join;
+  // an OR inside one NOT EXISTS forced a per-row subquery (about 1.8 s at
+  // 80k jobs). The rows excluded are the same as before.
+  const kept = Prisma.sql`(EXISTS(SELECT 1 FROM "SavedJob" z WHERE z."jobId"=x.id AND z."workspaceId"=${workspace}) OR EXISTS(SELECT 1 FROM "Application" a WHERE a."jobId"=x.id AND a."workspaceId"=${workspace}))`;
+  const where = Prisma.sql`${preferenceWhere(p, profile)}
+    AND NOT EXISTS (SELECT 1 FROM "MatchDecision" d WHERE d."workspaceId"=${workspace} AND d.state<>'undone' AND d."catalogId"=j.id)
+    AND NOT EXISTS (SELECT 1 FROM "MatchDecision" d WHERE d."workspaceId"=${workspace} AND d.state<>'undone' AND d."applyUrl"=j."applyUrl")
+    AND NOT EXISTS (SELECT 1 FROM "JobSource" s JOIN "Job" x ON x.id=s."jobId" AND x."workspaceId"=s."workspaceId" WHERE s."workspaceId"=${workspace} AND s."providerId"=j."providerId" AND ${kept})
+    AND NOT EXISTS (SELECT 1 FROM "JobSource" s JOIN "Job" x ON x.id=s."jobId" AND x."workspaceId"=s."workspaceId" WHERE s."workspaceId"=${workspace} AND s."primaryUrl"=j."applyUrl" AND ${kept})`;
   const query = new URLSearchParams(params);
   query.set("forYou", "true");
   query.set("page", params.get("page") || "1");
@@ -241,11 +260,29 @@ export async function matchDeck(params: URLSearchParams) {
         ? Prisma.sql`CASE WHEN j.title=${snapshot.title || ""} THEN -2 ELSE 0 END`
         : Prisma.sql`CASE WHEN j.location=${snapshot.location || ""} THEN -1 ELSE 0 END`;
   });
+  const restrictions: Prisma.Sql[] = [where];
+  if (options.onlyIds)
+    restrictions.push(Prisma.sql`j.id = ANY(${options.onlyIds}::text[])`);
+  if (options.excludeIds?.length)
+    restrictions.push(
+      Prisma.sql`NOT (j.id = ANY(${options.excludeIds}::text[]))`,
+    );
+  const adjustments = [...penalties];
+  // Boosted jobs outrank every recommendation score, keeping their order.
+  if (options.boostIds?.length)
+    adjustments.push(
+      Prisma.sql`COALESCE(100000 - array_position(${options.boostIds}::text[], j.id), 0)`,
+    );
   const result = await listCatalog(
     query,
-    where,
+    Prisma.join(
+      restrictions.map((r) => Prisma.sql`(${r})`),
+      " AND ",
+    ),
     profile,
-    penalties.length ? Prisma.sql`${Prisma.join(penalties, " + ")}` : undefined,
+    adjustments.length
+      ? Prisma.sql`${Prisma.join(adjustments, " + ")}`
+      : undefined,
   );
   const raw = await authDb.catalogJob.findMany({
     where: { id: { in: result.jobs.map((j) => j.id) } },

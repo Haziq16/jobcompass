@@ -1,6 +1,12 @@
 import { z } from "./zod";
 import { db } from "./db";
-import { matchCollection, matchDeck, matchSettings } from "./matches";
+import { workspaceId } from "./workspace-context";
+import {
+  matchCollection,
+  matchDeck,
+  matchSettings,
+  type DeckOptions,
+} from "./matches";
 import { safeUrl } from "./contracts";
 import type { VerdictRecord } from "./apply-verdict";
 
@@ -37,35 +43,49 @@ export type RowVerdict = {
 };
 export const verdictFilters = ["apply", "maybe", "skip", "none"] as const;
 const pageSize = 30;
-// Latest succeeded review per job decides the badge, even when it has no verdict.
+type VerdictSummary = {
+  reviewId: string;
+  decision: RowVerdict["decision"];
+  score: number | null;
+  reviewedAt: string;
+};
+// Latest succeeded review per job decides the badge, even when it has no
+// verdict. Only the stored decision/score columns are read here; the full
+// verdict evidence is loaded for the rows on screen.
 async function latestVerdicts() {
-  const reviews = await db.aiReview.findMany({
-    where: { state: "succeeded" },
-    select: {
-      id: true,
-      jobSnapshot: true,
-      verdict: true,
-      verdictDecision: true,
-      verdictScore: true,
-      createdAt: true,
-    },
-    orderBy: { createdAt: "desc" },
-    take: 500,
+  const rows = await db.$queryRaw<
+    {
+      key: string;
+      id: string;
+      decision: string | null;
+      score: number | null;
+      createdAt: Date;
+    }[]
+  >`SELECT DISTINCT ON (key) key, id, "verdictDecision" AS decision, "verdictScore" AS score, "createdAt"
+    FROM (SELECT ("jobSnapshot"->>'source') || ':' || ("jobSnapshot"->>'id') AS key, id, "verdictDecision", "verdictScore", "createdAt"
+          FROM "AiReview" WHERE "workspaceId"=${workspaceId()} AND state='succeeded') r
+    ORDER BY key, "createdAt" DESC`;
+  return new Map<string, VerdictSummary>(
+    rows.map((row) => [
+      row.key,
+      {
+        reviewId: row.id,
+        decision: row.decision as RowVerdict["decision"],
+        score: row.score,
+        reviewedAt: row.createdAt.toISOString(),
+      },
+    ]),
+  );
+}
+async function verdictRecords(ids: string[]) {
+  if (!ids.length) return new Map<string, VerdictRecord | null>();
+  const rows = await db.aiReview.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, verdict: true },
   });
-  const latest = new Map<string, RowVerdict>();
-  for (const review of reviews) {
-    const job = review.jobSnapshot as { source?: string; id?: string };
-    const key = `${job.source}:${job.id}`;
-    if (latest.has(key)) continue;
-    latest.set(key, {
-      reviewId: review.id,
-      decision: review.verdictDecision as RowVerdict["decision"],
-      score: review.verdictScore,
-      record: (review.verdict as VerdictRecord | null) || null,
-      reviewedAt: review.createdAt.toISOString(),
-    });
-  }
-  return latest;
+  return new Map(
+    rows.map((r) => [r.id, (r.verdict as VerdictRecord | null) || null]),
+  );
 }
 export async function jobWorkspace(
   params: URLSearchParams,
@@ -97,6 +117,7 @@ export async function jobWorkspace(
   };
   async function loadPage(
     pageNumber: number,
+    deckOptions: DeckOptions = {},
   ): Promise<{ rows: WorkspaceOpportunity[]; total: number }> {
     if (tab === "matching") {
       if (!matchingAvailable || !settings?.preferences)
@@ -105,7 +126,7 @@ export async function jobWorkspace(
       deckParams.set("page", String(pageNumber));
       deckParams.delete("verdict");
       deckParams.delete("sort");
-      const result = await matchDeck(deckParams);
+      const result = await matchDeck(deckParams, deckOptions);
       return {
         total: result.total,
         rows: result.jobs.map((job) => ({
@@ -187,43 +208,72 @@ export async function jobWorkspace(
     : null;
   const sortByVerdict = params.get("sort") === "verdict";
   const verdicts = await latestVerdicts();
-  const withVerdict = (row: WorkspaceOpportunity) => ({
-    ...row,
-    verdict: verdicts.get(`${row.source}:${row.id}`) || null,
-  });
+  const summaryFor = (row: WorkspaceOpportunity) =>
+    verdicts.get(`${row.source}:${row.id}`) || null;
   let rows: WorkspaceOpportunity[] = [],
     total = 0,
     capped = false;
   if (!verdictFilter && !sortByVerdict) {
     const result = await loadPage(page);
-    rows = result.rows.map(withVerdict);
+    rows = result.rows;
+    total = result.total;
+  } else if (tab === "matching") {
+    // The matching deck filters and orders by verdict inside its one ranked
+    // query, instead of reading several deck pages and sorting in memory.
+    const reviewed = [...verdicts]
+      .filter(([key]) => key.startsWith("catalog:"))
+      .map(([key, v]) => ({ id: key.slice("catalog:".length), ...v }));
+    const options: DeckOptions = {};
+    if (verdictFilter === "none")
+      options.excludeIds = reviewed.filter((r) => r.decision).map((r) => r.id);
+    else if (verdictFilter)
+      options.onlyIds = reviewed
+        .filter((r) => r.decision === verdictFilter)
+        .map((r) => r.id);
+    if (sortByVerdict)
+      options.boostIds = reviewed
+        .filter((r) => r.score !== null)
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+        .map((r) => r.id);
+    const result = await loadPage(page, options);
+    rows = result.rows;
     total = result.total;
   } else {
-    // Filtering or sorting by verdict needs the whole (bounded) collection first.
-    const maxPages = tab === "matching" ? 5 : 20;
+    // Saved, To apply and application lists are small: read up to 20 pages.
     let collected: WorkspaceOpportunity[] = [];
     let available = 0;
-    for (let p = 1; p <= maxPages; p++) {
+    for (let p = 1; p <= 20; p++) {
       const result = await loadPage(p);
       available = result.total;
       collected.push(...result.rows);
       if (!result.rows.length || collected.length >= result.total) break;
     }
     capped = collected.length < available;
-    collected = collected.map(withVerdict);
     if (verdictFilter)
       collected = collected.filter((row) =>
         verdictFilter === "none"
-          ? !row.verdict?.decision
-          : row.verdict?.decision === verdictFilter,
+          ? !summaryFor(row)?.decision
+          : summaryFor(row)?.decision === verdictFilter,
       );
     if (sortByVerdict)
       collected.sort(
-        (a, b) => (b.verdict?.score ?? -1) - (a.verdict?.score ?? -1),
+        (a, b) => (summaryFor(b)?.score ?? -1) - (summaryFor(a)?.score ?? -1),
       );
     total = collected.length;
     rows = collected.slice((page - 1) * pageSize, page * pageSize);
   }
+  const records = await verdictRecords(
+    rows.map((row) => summaryFor(row)?.reviewId).filter(Boolean) as string[],
+  );
+  rows = rows.map((row) => {
+    const summary = summaryFor(row);
+    return {
+      ...row,
+      verdict: summary
+        ? { ...summary, record: records.get(summary.reviewId) || null }
+        : null,
+    };
+  });
   return {
     tab,
     page,
