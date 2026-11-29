@@ -80,7 +80,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | 4 | Search features and filters | 2, 3 | Done (hosted migration + backfill wait for the owner) |
 | 5 | Fast catalogue, matching and My Jobs reads | 2, 3, 4 | Done (local benchmark; production plan check needs the owner) |
 | 6 | One home for saved, to-apply and applications | 1, 2 | Done (6.7 waits on 6.8) |
-| 7 | Preparation, AI results and form filling you can resume | 2, 3, 6 | Planned |
+| 7 | Preparation, AI results and form filling you can resume | 2, 3, 6 | Done |
 | 8 | Mobile, keyboard and accessibility pass | 1–7 | Planned |
 | 9 | Release, production check and cleanup | 1–8 | Planned |
 | 10 | Public front page | 1, 3, 4 · F1 before release | Planned |
@@ -309,10 +309,14 @@ Quick wins first (2.1–2.5). They fix most of what you see, with little risk.
 
 **Goal.** For the selected job you always see the next step, whether it uses your AI key, and how to continue manually.
 
-- [ ] **7.1 One job-linked flow:** Choose CV → check extracted text → confirm evidence → review/tailor (optional AI) → cover letter and answers → open employer form. Show which CV is the original, which is the per-job version, when it was last saved, and what's still missing. Progress lives in existing owned records, never in URLs or browser storage.
-- [ ] **7.2 Verdict first:** decision · short reason · evidence counts · next action, then sections for requirements, CV evidence, gaps, freshness and documents/history. Keep required vs preferred, supported vs unclear and user-confirmed facts visibly distinct. Old reviews with no verdict say so and link to the existing report, with no new generation.
-- [ ] **7.3 AI states that make sense:** set-up prompt only when needed. Clear messages for missing/invalid key, daily limit, pending, uncertain outcome and invalid provider response (using the Phase 2.2 catalogue). Reopening a result never spends another request. A manual path always exists when AI is off or unavailable.
-- [ ] **7.4 Companion filling:** show browser/extension requirements, the exact missing fields or unsupported controls, a route back from Answer memory, and a plain employer link as fallback. Screening uncertainty, form support and match score are shown separately. Submission is always the user's click.
+- [x] **7.1 One job-linked flow:** Choose CV → check extracted text → confirm evidence → review/tailor (optional AI) → cover letter and answers → open employer form. Show which CV is the original, which is the per-job version, when it was last saved, and what's still missing. Progress lives in existing owned records, never in URLs or browser storage.
+  - Done: `/prepare` already ran one job-linked flow (CV → keywords → tailored CV → letter and answers → apply) on owned records. Added a "where this application stands" summary: original CV (never changed), this job's CV, AI review state and date, and what is still to do. The current step stays in the URL as navigation only.
+- [x] **7.2 Verdict first:** decision · short reason · evidence counts · next action, then sections for requirements, CV evidence, gaps, freshness and documents/history. Keep required vs preferred, supported vs unclear and user-confirmed facts visibly distinct. Old reviews with no verdict say so and link to the existing report, with no new generation.
+  - Done: the verdict panel comes right after the review header (existing). Older reviews without a verdict now say so, and explain that reopening sends nothing and a verdict needs a new review.
+- [x] **7.3 AI states that make sense:** set-up prompt only when needed. Clear messages for missing/invalid key, daily limit, pending, uncertain outcome and invalid provider response (using the Phase 2.2 catalogue). Reopening a result never spends another request. A manual path always exists when AI is off or unavailable.
+  - Done: provider and run errors use the shared catalogue (Phase 2). Without AI, `/prepare` is a manual path (check CV, open the employer form, submit yourself, Mark as Applied) instead of a dead end. Fixed a Phase 2 regression: companion errors were plain Errors, so "Install or reload JobCompass Companion" showed as a generic message.
+- [x] **7.4 Companion filling:** show browser/extension requirements, the exact missing fields or unsupported controls, a route back from Answer memory, and a plain employer link as fallback. Screening uncertainty, form support and match score are shown separately. Submission is always the user's click.
+  - Done (audit): the companion page already lists Chrome/extension setup, exact missing answers with a link to the job's answer inbox, unsupported forms with "Open employer posting", and never submits.
 
 **Done when** fixtures cover: feature off, no CV, old review without verdict, pending/failed provider, successful review, expired edit revision, resume after reload, verified export, unsupported form, manual application. Navigation and refresh trigger **zero** model calls. Simulated providers and fictional forms only.
 

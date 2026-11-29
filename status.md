@@ -206,6 +206,18 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - Finding so far: `/prepare` already runs one job-linked flow (CV → keywords → documents → answers → apply) that keeps the original CV unchanged and separate from tailored versions. Phase 7 work is the gaps against 7.1–7.4: a progress summary (original vs per-job CV, last saved, what's missing), verdict-first review, AI states from the shared error catalogue, and companion requirements with an employer-link fallback.
 - Session notes for a resume: git here needs `safe.directory` (the checkout is owned by another Windows account); this session passes it per process through `GIT_CONFIG_COUNT`. Tests must run with `DATABASE_URL` set to the local embedded Postgres (`npm run db:start`, 127.0.0.1:54329); `scripts/test.mjs` now refuses anything else. The benchmark database is `jobcompass_bench` (`node --env-file=.env --import=tsx scripts/benchmark-reads.mts`).
 
+## 2026-11-29 — Phase 7 — Preparation, AI results and form filling you can resume
+
+- State: Complete locally. Branch `phase-7-preparation` (stacked on Phase 6), not pushed.
+- Audit result: the existing `/prepare` flow, AI Studio review and companion page already met most of 7.1–7.4 (job-linked steps on owned records, verdict first, no generation on reopen, companion requirements and employer fallback). Changes:
+  - **Progress summary** on `/prepare`: original CV (never changed), this job's CV, AI review state and date, and what is still to do.
+  - **Manual path without AI**: `/prepare` explains the four steps (check CV, open the employer form, submit yourself, Mark as Applied) and links back to the job, instead of a dead end.
+  - **Old reviews** without a verdict say so, and say that reopening sends nothing.
+  - **Regression fixed (from Phase 2)**: the companion's local errors were plain `Error` objects, so "Install or reload JobCompass Companion…" showed as the generic message. They are `ApiError`s again.
+- Verification: lint and typecheck pass; `npm test` 224/224 (the existing personal-AI, verdict, filling and workspace suites cover feature off, no CV, old review, pending/failed provider, success, expired revision, verified export, unsupported form and zero model calls on navigation); build passes; `npm run test:browser` 60/60; `npm run test:workspace` 14/14, including a new check that an account without AI gets the manual preparation page.
+- For owner review later: the wording of the manual steps and the progress summary.
+- Carryover: Phase 8 (mobile, keyboard and accessibility pass).
+
 ## Entry format for later sessions
 
 ```markdown
