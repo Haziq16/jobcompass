@@ -60,6 +60,7 @@ execFileSync(
     "tests/apply-verdict.test.ts",
     "tests/cv-personalization.test.ts",
     "tests/job-workspace.test.ts",
+    "tests/my-jobs.test.ts",
     "tests/ats.test.ts",
   ],
   { env, stdio: "inherit" },
