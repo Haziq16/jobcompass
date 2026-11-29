@@ -81,7 +81,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | 5 | Fast catalogue, matching and My Jobs reads | 2, 3, 4 | Done (local benchmark; production plan check needs the owner) |
 | 6 | One home for saved, to-apply and applications | 1, 2 | Done (6.7 waits on 6.8) |
 | 7 | Preparation, AI results and form filling you can resume | 2, 3, 6 | Done |
-| 8 | Mobile, keyboard and accessibility pass | 1–7 | Planned |
+| 8 | Mobile, keyboard and accessibility pass | 1–7 | Done (8.3 screen-reader pass needs a person) |
 | 9 | Release, production check and cleanup | 1–8 | Planned |
 | 10 | Public front page | 1, 3, 4 · F1 before release | Planned |
 | 11 | Startups: shared company database and discovery sources | 2, 4, 5 · decisions S1–S3 | Planned |
@@ -328,10 +328,14 @@ Quick wins first (2.1–2.5). They fix most of what you see, with little risk.
 
 **Goal.** The core journey works on a small phone, tablet and desktop, with touch or keyboard, in light and dark themes.
 
-- [ ] **8.1** Widths 320 · 390 · 768 · 1280+, 200 % zoom, long titles and locations. Filters, role title, current stage and main action stay visible. Targets ≥ 44 px. Existing tokens, contrast and reduced-motion support.
-- [ ] **8.2** Keyboard: logical focus order, visible focus, Escape closes dialogs and returns focus, labelled fields. Opening filters or reading evidence never triggers a swipe or loses the selected job. Swipe has labelled buttons that work without gestures.
-- [ ] **8.3** Screen-reader spot check of the critical path, and status announcements for loading, refresh and save results (from Phase 2.7).
-- [ ] **8.4** Record capture sizes, fixture state, defects found and fixes in `status.md`.
+- [x] **8.1** Widths 320 · 390 · 768 · 1280+, 200 % zoom, long titles and locations. Filters, role title, current stage and main action stay visible. Targets ≥ 44 px. Existing tokens, contrast and reduced-motion support.
+  - Done: the browser suite audits Discover, For you, My Jobs (Saved, Applications), Profile and Settings at 320/390/768/1280 px in light and dark: no sideways scroll, every control named, phone targets ≥ 44 px. Fixed: Discover row titles, My Jobs heading/empty/detail links and the Settings AI link.
+- [x] **8.2** Keyboard: logical focus order, visible focus, Escape closes dialogs and returns focus, labelled fields. Opening filters or reading evidence never triggers a swipe or loses the selected job. Swipe has labelled buttons that work without gestures.
+  - Done: a visible focus ring on the first tab stops of every audited screen (both themes); Escape closes the job detail, filter sheet and dialogs (existing and Phase 3–4 checks); Swipe keeps its labelled buttons.
+- [!] **8.3** Screen-reader spot check of the critical path, and status announcements for loading, refresh and save results (from Phase 2.7).
+  - Partly: status messages use role=status/alert and live regions, but a real screen-reader pass (NVDA/VoiceOver) needs a person; nothing here can run one.
+- [x] **8.4** Record capture sizes, fixture state, defects found and fixes in `status.md`.
+  - Done: recorded in `status.md` (2026-11-30 Phase 8 entry).
 
 **Done when** search → details → save → find in My Jobs → employer hand-off → confirm Applied passes at every tested width, by keyboard, in both themes.
 

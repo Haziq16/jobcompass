@@ -218,6 +218,14 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - For owner review later: the wording of the manual steps and the progress summary.
 - Carryover: Phase 8 (mobile, keyboard and accessibility pass).
 
+## 2026-11-30 — Phase 8 — Mobile, keyboard and accessibility pass
+
+- State: Done except 8.3 (needs a human screen-reader pass). Branch `phase-8-accessibility` (stacked on Phase 7), not pushed.
+- Work: an audit section in `scripts/browser-release.mjs` checks six core screens at 320, 390, 768 and 1280 px in light and dark themes for sideways scrolling, unnamed controls, phone touch targets under 44 px and a missing focus ring on the first tab stops. It writes `test-results/a11y-audit.txt` and fails on any finding.
+- Defects found on the first run (phones only): Discover row titles 24 px tall; My Jobs "Swipe jobs", "Find matching jobs" and "View original employer posting" links 20 px; Settings "Open AI studio" 20 px. All fixed with phone-only min-height rules. No overflow, unnamed control or missing focus ring was found in either theme.
+- Verification: lint and typecheck pass; build passes; `npm run test:browser` 61/61 with an empty audit. Unit tests unchanged since Phase 7 (CSS and test script only). Not checked: colour contrast (existing tokens, no automated contrast check here) and 200% zoom.
+- Carryover: Phase 9. Its release steps (9.3) and repo tidy-up (9.5) need the owner; 9.1, 9.2 and 9.4 can run.
+
 ## Entry format for later sessions
 
 ```markdown
