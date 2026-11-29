@@ -5,6 +5,8 @@ import {
   countLabel,
   dateSignal,
   locationLabel,
+  rowFacts,
+  salaryLabel,
   rowSignal,
   sortMeaning,
   timeAgo,
@@ -110,22 +112,87 @@ test("active filters become removable chips; unknown values are kept readable", 
       "employer=Example Health&since=7d&freshness=found&platform=lever-eu&remote=true&q=nurse",
     ),
   );
-  assert.deepEqual(chips, [
-    { key: "employer", label: "Company: Example Health" },
-    { key: "since", label: "Last 7 days (found)" },
-    { key: "platform", label: "Source: Lever EU" },
-    { key: "remote", label: "Remote roles" },
-  ]);
+  assert.deepEqual(
+    chips.map(({ key, label }) => ({ key, label })),
+    [
+      { key: "employer", label: "Company: Example Health" },
+      { key: "since", label: "Last 7 days (found)" },
+      { key: "platform", label: "Source: Lever EU" },
+      { key: "remote", label: "Remote roles" },
+    ],
+  );
   assert.deepEqual(
     activeFilters(new URLSearchParams("since=forever&remote=false")),
     [],
   );
-  assert.deepEqual(activeFilters(new URLSearchParams("platform=newboard")), [
-    { key: "platform", label: "Source: newboard" },
-  ]);
+  assert.deepEqual(
+    activeFilters(new URLSearchParams("platform=newboard")).map((c) => c.label),
+    ["Source: newboard"],
+  );
+  // List filters give one chip per value, and removing one keeps the rest.
+  const list = activeFilters(
+    new URLSearchParams(
+      "experience=senior,mid&salaryMin=50000&currency=GBP&hide=applied",
+    ),
+  );
+  assert.deepEqual(
+    list.map((c) => c.label),
+    [
+      "Mid level",
+      "Senior",
+      "Salary from 50,000 GBP a year",
+      "Hide Applied",
+    ].sort(
+      (a, b) =>
+        list.findIndex((c) => c.label === a) -
+        list.findIndex((c) => c.label === b),
+    ),
+  );
+  assert.deepEqual(list.find((c) => c.label === "Senior")?.remove, {
+    experience: "mid",
+  });
+  assert.deepEqual(list.find((c) => c.label.startsWith("Salary"))?.remove, {
+    salaryMin: "",
+    currency: "",
+  });
 });
 
 test("every sort explains its order", () => {
   for (const sort of ["match", "relevance", "latest", "found", "unknown"])
     assert.match(sortMeaning(sort), /first/);
+});
+
+test("rows show level, workplace, salary or its absence, and visa wording", () => {
+  assert.deepEqual(
+    rowFacts({
+      experienceLevel: "senior",
+      workplace: "remote",
+      remoteRegion: "Europe",
+      salaryMin: 60000,
+      salaryMax: 75000,
+      salaryCurrency: "EUR",
+      salaryPeriod: "year",
+      sponsorship: "no",
+    }),
+    ["Senior", "Remote (Europe)", "EUR 60k–75k a year", "No visa sponsorship"],
+  );
+  assert.deepEqual(rowFacts({}), ["Salary not listed"]);
+  assert.equal(
+    salaryLabel({
+      salaryText: "£30,000",
+      salaryMin: 30000,
+      salaryCurrency: "GBP",
+      salaryPeriod: "year",
+    }),
+    "£30,000",
+  );
+  assert.equal(
+    salaryLabel({
+      salaryMin: 24.75,
+      salaryMax: 24.75,
+      salaryCurrency: "USD",
+      salaryPeriod: "hour",
+    }),
+    "USD 24.75 an hour",
+  );
 });
