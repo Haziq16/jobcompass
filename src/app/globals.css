@@ -3199,3 +3199,15 @@ td {
   align-items: center;
   min-height: 44px;
 }
+
+/* Phase 8: phone touch targets of at least 44px for links and row titles found by the audit. */
+@media (max-width: 720px) {
+  .job-workspace-tools a,
+  .job-workspace-empty a,
+  .job-workspace-detail > a,
+  .upgrade-panel > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

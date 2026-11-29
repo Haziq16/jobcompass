@@ -1681,3 +1681,11 @@
     left: 0;
   }
 }
+
+@media (max-width: 720px) {
+  #catalog-discovery .catalog-card h3 button {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

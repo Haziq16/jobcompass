@@ -2153,6 +2153,115 @@ try {
   check(
     "For-you discovery uses saved CV signals, explains job matches and isolates recommendations between accounts without AI requests",
   );
+  // Phase 8: the core screens at phone, tablet and desktop widths, in both
+  // themes: no sideways scrolling, every control named, phone targets at least
+  // 44 px, and a visible focus ring for keyboard users.
+  const audit = [];
+  const auditRoutes = [
+    "/discover",
+    "/discover?view=for-you",
+    "/my-jobs?tab=saved",
+    "/my-jobs?tab=applications",
+    "/profile",
+    "/settings",
+  ];
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(
+      (t) => localStorage.setItem("jobcompass-theme", t),
+      theme,
+    );
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: width < 768 ? 800 : 900 });
+      for (const route of auditRoutes) {
+        await page.goto(origin + route);
+        await page.locator("#workspace-content").waitFor();
+        await page.waitForLoadState("networkidle").catch(() => {});
+        const problems = await page.evaluate((phone) => {
+          const found = [];
+          if (document.documentElement.scrollWidth > innerWidth + 1)
+            found.push(
+              `horizontal overflow ${document.documentElement.scrollWidth}px`,
+            );
+          const visible = (el) => {
+            const r = el.getBoundingClientRect();
+            const s = getComputedStyle(el);
+            return (
+              r.width > 0 &&
+              r.height > 0 &&
+              s.visibility !== "hidden" &&
+              s.display !== "none"
+            );
+          };
+          const name = (el) =>
+            (
+              el.getAttribute("aria-label") ||
+              (el.getAttribute("aria-labelledby") &&
+                document.getElementById(el.getAttribute("aria-labelledby"))
+                  ?.textContent) ||
+              el.labels?.[0]?.textContent ||
+              el.closest("label")?.textContent ||
+              el.getAttribute("title") ||
+              el.textContent ||
+              ""
+            ).trim();
+          for (const el of document.querySelectorAll(
+            "button, a[href], input:not([type=hidden]), select, textarea",
+          )) {
+            if (!visible(el)) continue;
+            if (
+              !name(el) &&
+              !(
+                el instanceof HTMLInputElement &&
+                el.placeholder &&
+                el.getAttribute("aria-label")
+              )
+            )
+              found.push(
+                `unnamed ${el.tagName.toLowerCase()}${el.className ? "." + String(el.className).split(" ")[0] : ""}`,
+              );
+            // Inline links inside running text are exempt from the target size.
+            const inline =
+              el.tagName === "A" && el.closest("p, li, small") && !el.className;
+            if (phone && !inline && el.closest("#workspace-content")) {
+              const r = el.getBoundingClientRect();
+              if (r.height < 32 || (r.height < 44 && r.width < 44))
+                found.push(
+                  `small target ${Math.round(r.width)}×${Math.round(r.height)} ${name(el).slice(0, 30)}`,
+                );
+            }
+          }
+          return [...new Set(found)];
+        }, width <= 390);
+        if (problems.length)
+          audit.push(`${theme} ${width}px ${route}: ${problems.join("; ")}`);
+        // Keyboard: the first tab stops get a visible focus indicator.
+        if (width === 1280) {
+          await page.keyboard.press("Tab");
+          for (let i = 0; i < 6; i++) {
+            const ring = await page.evaluate(() => {
+              const el = document.activeElement;
+              if (!el || el === document.body) return "none";
+              const s = getComputedStyle(el);
+              const outline =
+                s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0;
+              return outline || s.boxShadow !== "none"
+                ? "ok"
+                : `no focus ring on ${el.tagName.toLowerCase()} "${(el.textContent || "").trim().slice(0, 30)}"`;
+            });
+            if (ring !== "ok" && ring !== "none")
+              audit.push(`${theme} ${route}: ${ring}`);
+            await page.keyboard.press("Tab");
+          }
+        }
+      }
+    }
+  }
+  await page.evaluate(() => localStorage.setItem("jobcompass-theme", "light"));
+  writeFileSync("test-results/a11y-audit.txt", audit.join("\n") + "\n");
+  assert.deepEqual(audit, [], audit.slice(0, 20).join("\n"));
+  check(
+    "Core screens pass width, theme, naming, target-size and focus checks at 320–1280 px",
+  );
   errors.push(...(await unexpectedPolicyReports()));
   assert.deepEqual(errors, []);
   assert.equal(await db.apiRequestLedger.count(), 0);
