@@ -246,6 +246,17 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - For screen-by-screen review: Discover header and filter bar, row density, My Jobs tabs and action panel, preparation progress summary and manual steps, front page without video.
 - To resume: run the same autopilot prompt. Local test runs need `npm run db:start` and `DATABASE_URL` pointing at 127.0.0.1:54329.
 
+## 2026-11-30 — Owner decisions — "finish all"
+
+- State: Owner decisions recorded; autopilot can resume.
+- Revision: `phase-10-front-page` at `267a70d`, working tree clean before this edit.
+- Work:
+  - A review of `870182c` found three Phase 10 problems, all confirmed in the code: the phone wordmark renders at half size (nested `:root` inside the scoped stylesheet), the copy claims unshipped features (outreach approval, form filling for public users, gaps in For you), and nothing tests signed-in `/`. Added as task 10.6.
+  - The owner asked autopilot to finish everything and decided: release approved, with merge, push, deploy, production migrations and backfill (with additive-migration, rollback-point, green-checks and smoke-test conditions); F1 keep the gradient; S1–S5 free defaults; S6 still open. Details and run order: "Owner decisions — 2026-11-30" in `phase.md`.
+  - The push/deploy stop rule now defers to that section.
+- Verification: Docs only.
+- Carryover: Run the autopilot prompt. Order: 10.6 → 6.8 → 6.7 → release 1 → Phases 11–13 → release 2 → final status. Still the owner's: 2.6, 8.3, 9.5, S6.
+
 ## Entry format for later sessions
 
 ```markdown

@@ -39,12 +39,39 @@ On autopilot:
 5. **Blocked:** if a task needs something unavailable, mark it `[!]` with one line saying why and carry on. If the phase can't reach "Done when", set it to **Blocked**, log why, and move to the next phase whose dependencies are met.
 6. **Stop and write a `status.md` entry** (never wait silently) when:
    - an owner decision is needed and no other phase can proceed;
-   - the next step is a push, merge to `main`, deploy, production database change, hosted env change, payment, account connection or email send;
+   - the next step is a push, merge to `main`, deploy, production database change, hosted env change, payment, account connection or email send, **unless** "Owner decisions — 2026-11-30" below approves it;
    - the same fix has failed 3 times;
    - continuing would risk data loss or account-isolation breaks.
 7. **Memory:** `status.md` is the only memory between sessions. Write an entry after every phase and before stopping. If the context gets long, finish the current task, write the entry, and keep going.
 8. **Pause and resume:** the owner can interrupt at any time. To resume, the same prompt starts from the latest `status.md` entry and the unticked boxes.
 9. **Screen reviews:** where a task says "confirm with the owner" or "screen-by-screen review", build the default described here, note it in `status.md` for later review, and continue.
+
+### Owner decisions — 2026-11-30 ("finish all")
+
+The owner asked autopilot to finish everything that can be finished, and decided:
+
+- **Release approved (9.2, 9.3):** merge, push, deploy to production, run the pending production migrations and the job-data backfill, under these conditions:
+  - Every pending migration must be additive: no dropped tables or columns, no rewriting existing rows. If one isn't, stop.
+  - Before deploying, record a rollback point: the current production deployment ID, plus a Neon backup/branch or point-in-time restore time. If you can't record both, stop.
+  - Deploy only after lint, typecheck, `npm test`, the browser suites and `npm run check:secrets` pass on the exact commit, and GitHub CI is green.
+  - Use the repo's existing deployment route (`docs/PROJECT_GUIDE.md`, `scripts/`). Don't create, change or delete hosted env vars. If the release needs one, stop and name it.
+  - After deploying, run the hosted smoke checks. If a core path fails, roll back to the recorded deployment and stop.
+  - Merge style: fast-forward `main` to the top of the phase-branch stack (one commit per task stays in history), then push `main` and the phase branches.
+- **F1:** keep the gradient window, no video. Close 10.3 as "gradient, no video".
+- **S1:** no shared AI key. Company facts are extracted by rules only.
+- **S2:** hard cap on company storage inside the current database budget. Measure it in 11.7, and never push the catalogue past the backfill's 92% stop.
+- **S3:** reuse the existing scheduled runs (cron + lease).
+- **S4:** startup features stay owner-only, like the other previews, until the owner opens signup. Build the gating; don't open it.
+- **S5:** contacts come from public pages only. No paid provider, no email-pattern guessing.
+- **Still the owner's call:** 2.6 (database settings), 8.3 (a real screen-reader pass), 9.5 (repo tidy-up), and S6, so Phase 14 stays blocked.
+
+**Order for this run:**
+1. 10.6 review fixes.
+2. 6.8, then 6.7.
+3. Release 1 (9.2 and 9.3) for Phases 1–10.
+4. Phases 11–13 with the defaults above.
+5. Release 2 under the same conditions, with startup features owner-only.
+6. Final `status.md` entry listing exactly what still needs the owner, then stop.
 
 ## What JobCompass is
 
@@ -389,6 +416,15 @@ This is a marketing page, so it can be more expressive. The signed-in app keeps 
   - Hide the startups section until Phases 11–12 ship.
   - A live "open jobs" count only if it's cached and cheap, and it disappears when unavailable. No invented stats or testimonials.
 - [x] **10.5 Quality.** Title, description, Open Graph tags and favicon. LCP ≤ 2.5 s on a mid-range phone profile. No layout shift as fonts and video load. Visible keyboard focus, passing contrast, no console errors. Release only with the owner's OK, as in 9.3.
+- [ ] **10.6 Review fixes (2026-11-30).**
+  - `src/app/front-page.css` line 86: inside the `max-width:720px` media query, `:root{--fs:…}` becomes `&{--fs:…}`. The phone wordmark currently renders at half size. In the browser check, assert the `.hero` font size is at least 60 px at 390 px wide.
+  - `src/components/front/front-page-markup.ts`: only claim what public accounts can use today. Apply the same copy to `docs/design/front-page-preview.html`.
+    - "Know why it fits." Paragraph: "For you shows why a job matches your CV, using your CV and the listing's own words. A match explains overlap. It never pretends to predict an offer." Remove the Gaps column from the example card.
+    - "You press Submit." Text: "JobCompass never applies for you. The final click on the employer's site is always yours."
+    - Replace "Nothing sends without you." with "Your search stays yours." / "Your CV, notes and applications are private to your account."
+    - "Unknown stays unknown." Text: "No guessed salaries or sponsorship. If a listing doesn't say, neither do we."
+    - When Phases 13–14 ship, outreach claims can return.
+  - `scripts/browser-release.mjs`: after `check("Sign-out and returning-account sign-in work")`, visit `/` and wait for `**/discover`, with a new check "Signed-in / goes to Discover".
   - Partly: title, description and Open Graph tags; no layout shift from the video (none); no console errors (suite-wide check). LCP not measured on a phone profile; release only with the owner's OK.
 
 **Done when** signed-out `/` matches the reference at 1440 px and 390 px (screenshots recorded in `status.md`) and signed-in users land on Discover. Reduced motion shows the final frame. The page still looks finished with the video blocked. Every claim on it is true of the shipped product.
