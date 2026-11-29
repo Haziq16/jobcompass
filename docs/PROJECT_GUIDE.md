@@ -10,12 +10,13 @@ Discover jobs from company boards, build a shortlist, and keep applications movi
 
 ## Features
 
-- **My jobs:** one list-and-detail workspace for matching jobs, queued applications, saved and skipped roles, interviews and offers.
+- **My Jobs:** one list-and-detail workspace: Saved · To apply · Applications (Preparing, Applied, Interview, Offer, Closed) · Skipped · All jobs, plus Matching jobs for preview accounts. A job saved from Discover and from Swipe is shown once with both sets of controls. After "Open employer form", returning asks "Did you submit? · Mark as Applied"; it is recorded once and never submitted for you.
 - **Guided preparation:** choose a CV, confirm supporting experience for missing keywords, review a tailored Word CV, edit a cover letter and confirm screening answers before applying. AI preparation remains an owner preview using the saved personal provider connection.
 - **Traceable CV checks:** inspect PDF/DOCX parser candidates and reading-order risks, compare required and preferred job qualifications, and follow fixes to source text. Tailored Word files are read back before download or application-library use to detect lost, added or reordered body text. Checks need no model request; see the [benchmark and limits](ats-benchmark.md).
 
 - **Worldwide discovery:** search independently collected employer feeds from Greenhouse, Lever (including EU), Ashby, Workable and Recruitee, with database pagination and company, location, remote and freshness filters.
-- **Automatic feed checks:** scheduled background refreshes and coalesced checks while browsing, without a paid job-search API key.
+- **Automatic feed checks:** scheduled background refreshes (browsing never starts refresh work), without a paid job-search API key. Discover shows "New jobs found · Refresh" when a newer scan finishes.
+- **Search filters:** experience level, workplace and remote region, salary (one currency, annualised), visa sponsorship wording, job type, team, date, languages, education, skills, company, source, excluded words and "hide saved/applied/skipped". Listings that don't state a value stay visible unless you choose "Only jobs that show this". Facts are worked out deterministically from each listing (`src/lib/job-facets.ts`), never by AI.
 - **Direct discovery:** optionally import another Greenhouse or Lever company board into your own workspace.
 - **Your job library:** search stored opportunities, filter metadata, browse details, and skip or restore roles.
 - **A focused shortlist:** save jobs and keep private notes and tags.
@@ -157,6 +158,22 @@ npm run test:browser
 The browser suite uses two fictional accounts and a dedicated test database. It mocks the direct-import response and checks real account sessions, stored workflows and mobile layout. Configure `CHROME_EXECUTABLE_PATH` if Chrome is installed outside the default Windows location.
 
 The Phase 1 release branch passed **140 fixture/database tests**, **46 browser acceptance checks**, **5 real-extension filling checks** and **14 job-workspace browser checks** locally. CI verifies each new push and pull request; its results are separate from those recorded local checks. See [application filling and recovery](application-reliability.md) for screening, answer reuse, form compatibility and verification limits.
+
+## Troubleshooting
+
+Every failed API reply carries a request ID (`x-request-id` header and `requestId` in the body; on Vercel it is the platform's request ID). Quote it in a bug report; server logs show only route, error code, duration and that ID.
+
+| You see | What it means | What to do |
+| --- | --- | --- |
+| "Can't reach JobCompass right now · Retry" (full page) | The server could not read your session, usually a database outage or cold start. You are still signed in. | Retry. If it persists, check the database (Neon status, pooled `DATABASE_URL`). |
+| "JobCompass can't reach its database right now" | `503 database_unavailable` (connection or pool error). Reads already retried once. | Retry after a few seconds. |
+| "Something went wrong on our side" | `500 server_error`: a bug, not an outage. | Report it with the request ID. |
+| "JobCompass took too long to answer" / "is having trouble" | A gateway timeout or HTML error page (`gateway_timeout`, `server_unreachable`). | Retry. Repeated timeouts on one screen point to a slow query (see `scripts/benchmark-reads.mts`). |
+| "You appear to be offline" | The browser could not reach the server. | Check the connection; nothing you typed is lost. |
+| "Your session ended · Sign in again" | The session expired (401). | Sign in; you return to the same page. |
+| "You don't have access to this workspace" | Signed in with an account the workspace does not admit (403). | Sign out and use the owner account. |
+| "JobCompass's storage is full" | `507 database_storage_full`. | Free space or raise the plan; see `CATALOG_DATABASE_BUDGET_MB`. |
+| "Still loading…" after 8 seconds | The read is slow but has not failed yet. | Use Retry or the link offered. |
 
 ## Project layout
 

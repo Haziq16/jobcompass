@@ -16,11 +16,13 @@ Discover opportunities from employer boards, build a shortlist, prepare applicat
 
 | Stage | Workspace capability |
 | --- | --- |
-| Discover | Employer-board catalogue, filtering, personal matching and optional single-board import |
-| Shortlist | Saved roles, private notes, tags, and skip/restore controls |
+| Discover | Employer-board catalogue with level, workplace, salary, visa, team and date filters, related titles, type-ahead, saved searches, For you matching and optional single-board import |
+| My Jobs | One home for Saved, To apply, Applications (Preparing → Closed), Skipped and All jobs, with notes, tags, priorities and "Mark as Applied" after you submit |
 | Prepare | Original CV handling, structural checks, keyword evidence and reviewed tailored documents |
 | Apply | Owner-preview companion that fills supported forms; you review and press Submit yourself |
 | Track | Application stages, dates, notes, event history and recovery information |
+
+The workspace has four places: **Discover**, **My Jobs**, **Profile** and **Settings** (plus **AI Studio** when enabled). Older links (`/queue`, `/saved`, `/jobs`, `/applications`) still open and are reachable from My Jobs. If something fails, see [Troubleshooting](docs/PROJECT_GUIDE.md#troubleshooting).
 
 The product distinguishes jobs merely opened on an employer site from applications actually submitted. Private account data is scoped to its owner.
 
