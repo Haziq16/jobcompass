@@ -44,6 +44,7 @@ execFileSync(
     "tests/error-messages.test.ts",
     "tests/http-errors.test.ts",
     "tests/client.test.ts",
+    "tests/catalog-display.test.ts",
     "tests/core.test.ts",
     "tests/upgrade.test.ts",
     "tests/direct.test.ts",
