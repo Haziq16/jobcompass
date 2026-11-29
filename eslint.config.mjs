@@ -41,6 +41,24 @@ export default ts.config(
     },
   },
   {
+    // The front page's animation timeline runs only in the browser.
+    files: ["src/components/front/front-motion.js"],
+    languageOptions: {
+      globals: Object.fromEntries(
+        [
+          "document",
+          "matchMedia",
+          "getComputedStyle",
+          "innerWidth",
+          "addEventListener",
+          "setTimeout",
+          "clearTimeout",
+          "IntersectionObserver",
+        ].map((name) => [name, "readonly"]),
+      ),
+    },
+  },
+  {
     files: ["extension/**/*.js"],
     languageOptions: {
       globals: {

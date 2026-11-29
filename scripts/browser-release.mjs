@@ -271,6 +271,50 @@ try {
   await page.goto(origin + "/jobs");
   await page.waitForURL("**/sign-in");
   check("Anonymous workspace access redirects to sign-in");
+  // Phase 10: signed-out visitors get the public front page.
+  await page.goto(origin + "/");
+  await page.getByRole("link", { name: "Sign in", exact: true }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/");
+  assert.match(await page.title(), /JobCompass/);
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(3200);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      `front page overflows at ${size.width}px`,
+    );
+    await page.screenshot({
+      path: `test-results/front-page-${size.width}.png`,
+      fullPage: false,
+    });
+  }
+  assert.equal(await page.locator("#startups").count(), 0);
+  assert.equal(await page.locator("video[src]").count(), 0);
+  // Public signup is on in this fixture, so Create account is offered.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page
+    .getByRole("link", { name: "Create account", exact: true })
+    .waitFor();
+  const reduced = await browser.newContext({ reducedMotion: "reduce" });
+  const still = await reduced.newPage();
+  await still.goto(origin + "/");
+  await still.waitForTimeout(300);
+  assert.equal(
+    await still.locator(".needle").evaluate((n) => getComputedStyle(n).opacity),
+    "0",
+  );
+  await reduced.close();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(origin + "/jobs");
+  await page.waitForURL("**/sign-in");
+  check(
+    "Signed-out / shows the front page at 1440 and 390 px; reduced motion shows the final frame",
+  );
   await page
     .getByRole("link", { name: "Create an account", exact: true })
     .click();
