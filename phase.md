@@ -77,7 +77,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | 1 | Simple navigation: 4 main places | — | Done |
 | 2 | Stop failures and endless loading | — | Done (2.6 waits on the owner) |
 | 3 | Search results you can scan | 1, 2 | Done |
-| 4 | Search features and filters | 2, 3 | Planned |
+| 4 | Search features and filters | 2, 3 | Done (hosted migration + backfill wait for the owner) |
 | 5 | Fast catalogue, matching and My Jobs reads | 2, 3, 4 | Planned |
 | 6 | One home for saved, to-apply and applications | 1, 2 | Planned |
 | 7 | Preparation, AI results and form filling you can resume | 2, 3, 6 | Planned |
@@ -218,20 +218,29 @@ Quick wins first (2.1–2.5). They fix most of what you see, with little risk.
 
 **Agreed with the owner on 2026-11-28:** every filter and search behaviour below, matching the Discover search mockup reviewed in chat. Company size, industry, ratings and "within N km" are out of scope here: the employer feeds don't carry them. The startup track (Phases 11–12) adds company facts.
 
-- [ ] **4.1 New job fields worked out from each listing** (nullable columns on `CatalogJob`, a versioned extractor run on every refresh, and a one-off backfill in small batches inside the storage budget). Deterministic parsing only; the shared catalogue makes no AI calls.
+- [x] **4.1 New job fields worked out from each listing** (nullable columns on `CatalogJob`, a versioned extractor run on every refresh, and a one-off backfill in small batches inside the storage budget). Deterministic parsing only; the shared catalogue makes no AI calls.
   - Experience level (`intern` · `graduate` · `entry` · `mid` · `senior` · `lead` · `unknown`) from the title and "N+ years" wording, plus `yearsMin`/`yearsMax`.
   - Workplace (`remote` · `hybrid` · `onsite` · `unknown`) and any stated remote region ("Remote, EU only").
   - Salary `min`/`max`/`currency`/`period` parsed from `salaryText` and pay-transparency lines. Anything unparseable stays unknown.
   - Visa sponsorship (`mentions` · `no` · `unknown`), storing the matched phrase as evidence. Handle negations ("unable to sponsor", "no visa sponsorship").
   - Languages required, education required, and a normalised job function (engineering, design, product, data, marketing, sales, operations, finance, customer success, people, project management…) from department + title.
-- [ ] **4.2 Filter API.** Extend the validated `/api/catalog` parameters: experience[], workplace[], remote region, job type[], team[], country[], city, salary minimum + currency + "only with salary", sponsorship, skills[], languages, education, company[], source[], posted within (including "new since my last visit"), excluded words, and hide saved / applied / skipped (account-scoped join). Listings with unknown values stay in results unless the user ticks "only jobs that show this".
-- [ ] **4.3 Counts beside each filter option** for the current search. Bounded and cached briefly; if counts are too slow at catalogue size, show the options without counts rather than slowing the search.
-- [ ] **4.4 Filter bar.** One row of buttons (Experience · Visa · Salary · Workplace · Job type · Team · Date posted · More filters), each opening its options. Active filters show as removable chips with Clear all. All state lives in the URL. On phones, a full-height filter sheet with a "Show N jobs" button.
-- [ ] **4.5 Related titles.** A curated, versioned title-synonym list covering every profession (not only tech), plus skill neighbours from `skillKeys`. Shown as removable "Also searching" chips; search never widens silently.
-- [ ] **4.6 Exclude words.** `-word` syntax and an Exclude field, matching the title by default, with an option to include the description.
-- [ ] **4.7 Type-ahead.** Suggest job titles, companies and places from the catalogue as the user types (trigram or prefix index, ~150–200 ms debounce), as an accessible combobox.
-- [ ] **4.8 Saved searches.** New private model `SavedSearch` (add to `privateModels` in `db.ts`): name, parameters, `lastViewedAt`. Rerun, rename, delete, and "N new since your last visit". Email alerts are out of scope: no email integration exists.
-- [ ] **4.9 Result rows show the new signals:** level, sponsorship mention, salary or "Salary not listed", workplace, top skills, and "Companion can fill" where the form is supported.
+  - Done: `src/lib/job-facets.ts` (version 1) plus 16 nullable columns (migration `202611290001`). Written on every refresh upsert (recomputed when `facetsVersion` or the content hash changes) and by `scripts/backfill-catalog-facets.ts` in 300-row batches that stop at 92% of the storage budget. Accuracy on 221 hand-labelled public listings is in `status.md`.
+- [x] **4.2 Filter API.** Extend the validated `/api/catalog` parameters: experience[], workplace[], remote region, job type[], team[], country[], city, salary minimum + currency + "only with salary", sponsorship, skills[], languages, education, company[], source[], posted within (including "new since my last visit"), excluded words, and hide saved / applied / skipped (account-scoped join). Listings with unknown values stay in results unless the user ticks "only jobs that show this".
+  - Done: `src/lib/catalog-facet-filters.ts`. Unknowns stay unless `known=<group>`; salary compares one currency, annualised; other currencies count as unknown; `hide=saved,applied,skipped` joins only the account's rows.
+- [x] **4.3 Counts beside each filter option** for the current search. Bounded and cached briefly; if counts are too slow at catalogue size, show the options without counts rather than slowing the search.
+  - Done: `GET /api/catalog/facets` (each group counted without its own selection, 60 s cache, 2.5 s budget, then `counts: null` and options show without numbers).
+- [x] **4.4 Filter bar.** One row of buttons (Experience · Visa · Salary · Workplace · Job type · Team · Date posted · More filters), each opening its options. Active filters show as removable chips with Clear all. All state lives in the URL. On phones, a full-height filter sheet with a "Show N jobs" button.
+  - Done: `FilterBar.tsx`: one row of group buttons with panels (Apply/Clear, "Only jobs that show this"), chips per value, URL state; under 720 px a full-height sheet with "Show N jobs".
+- [x] **4.5 Related titles.** A curated, versioned title-synonym list covering every profession (not only tech), plus skill neighbours from `skillKeys`. Shown as removable "Also searching" chips; search never widens silently.
+  - Done: `src/data/title-synonyms.ts` (36 groups across professions, versioned). Exact title matches add the related titles, always shown as "Also searching" chips; × removes one (`notRelated=`), "Only my words" turns it off (`related=off`).
+- [x] **4.6 Exclude words.** `-word` syntax and an Exclude field, matching the title by default, with an option to include the description.
+  - Done: `-word` in the query and an Exclude field (More filters), whole-word on the title by default, "also the description" option (`excludeIn=all`).
+- [x] **4.7 Type-ahead.** Suggest job titles, companies and places from the catalogue as the user types (trigram or prefix index, ~150–200 ms debounce), as an accessible combobox.
+  - Done: `GET /api/catalog/suggest` (titles, companies, places by prefix, 60 s cache) and `SuggestInput.tsx` (ARIA combobox, 180 ms debounce, aborts stale requests). No index yet; add one in 5.6 if 5.1 shows the prefix scan is slow.
+- [x] **4.8 Saved searches.** New private model `SavedSearch` (add to `privateModels` in `db.ts`): name, parameters, `lastViewedAt`. Rerun, rename, delete, and "N new since your last visit". Email alerts are out of scope: no email integration exists.
+  - Done: private `SavedSearch` (migration `202611290002`, in `privateModels`), `/api/saved-searches` (list with "new since last visit" counts, 1.5 s budget each; save, rename, mark viewed, delete; 25 per account).
+- [x] **4.9 Result rows show the new signals:** level, sponsorship mention, salary or "Salary not listed", workplace, top skills, and "Companion can fill" where the form is supported.
+  - Done: rows show level, workplace (with remote region), salary or "Salary not listed", visa wording, top skills and "Companion can fill" (preview accounts, URL support only).
 
 **Done when** fixtures cover every filter including unknown values, sponsorship negations, salary currencies and periods, related-title chips, excluded words, saved-search new counts, URL restore, and two-account isolation for saved searches and hide-applied. Extraction accuracy is measured on a hand-labelled sample of at least 200 real listings and recorded in `status.md`. Storage growth is measured against `CATALOG_DATABASE_BUDGET_MB`.
 

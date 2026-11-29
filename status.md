@@ -141,6 +141,29 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - For owner review later: row density and the Catalogue status placement (top right).
 - Carryover: Phase 4 next. Extraction sample (221 public listings from 15 seed boards) fetched into gitignored `research/` for hand-labelling.
 
+## 2026-11-29 — Phase 4 — Search features and filters
+
+- State: Complete locally. Branch `phase-4-search-filters` (stacked on Phase 3), not pushed. Two new migrations (`202611290001_catalog_facets`, `202611290002_saved_searches`), both additive; neither is applied to the hosted database (that is a production change for the owner to approve, followed by the facets backfill).
+- Work: deterministic listing facts (`src/lib/job-facets.ts`: level + years, workplace + remote region, salary min/max/currency/period from the feed or pay-transparency lines, visa sponsorship with negations and the matched phrase as evidence, required languages, education, job function), stored on refresh and by a batched backfill. Filter API (`src/lib/catalog-facet-filters.ts`): unknowns stay unless "only jobs that show this"; salary in one currency, annualised; excluded words (`-word` or an Exclude field, title-only by default); new since last visit; hiding saved, applied or skipped jobs through the account's own rows only. Bounded, cached option counts (`/api/catalog/facets`). Filter bar with per-group panels, chips per value and a full-height phone sheet with "Show N jobs". Curated related titles shown as removable "Also searching" chips. Type-ahead combobox (`/api/catalog/suggest`). Private saved searches with new-since counts. Rows show level, workplace, salary or "Salary not listed", visa wording, top skills and "Companion can fill".
+- Extraction accuracy: 221 public listings from 15 seed boards (HelloFresh, Duolingo, Airbnb, DoorDash, Gusto, Instacart, Spotify, Ramp, Notion, ElevenLabs, GitLab, Canonical, Palantir), hand-labelled from description snippets. Rules were tuned only on listings 0–110; 111–220 were held out. Labels and listing text stay in the gitignored `research/` folder; scripts `research/facets-accuracy.mts` and `research/facets-accuracy-v0.mts`.
+
+  | Field | Untuned, held out | Tuned, held out | Tuned, all 221 |
+  | --- | --- | --- | --- |
+  | Experience level | 89.1% | 94.5% | 95.9% |
+  | Workplace | 59.1% | 80.0% | 86.4% |
+  | Visa sponsorship | 98.2% (0/2 stated found) | 98.2% (0/2) | 99.1% (3/5) |
+  | Salary (currency + first stated minimum) | 88.2% (74% of stated) | 100% | 99.1% (98.6% of stated) |
+  | Required languages | 95.5% | 95.5% | 97.7% |
+  | Job function | 75.5% | 92.7% | 93.7% |
+
+  No false claims for level, salary, visa or function on held-out listings ("claimed when not stated": 1, 0, 0, 0). Known gaps:
+  - Workplace has 17 held-out claims the text doesn't support. Most come from boards whose feed flags every role as remote (Ramp); the feed flag is only used when the text says nothing. Owner decision for later: trust the feed flag, or treat it as unknown.
+  - Visa misses "without employer sponsorship" phrasing (2 held-out cases). This needs a new rule and a re-measure on a fresh sample.
+  - Where pay is listed per US state, the extractor sometimes takes a later state's figure.
+- Storage: facet columns add about 108 bytes per listing (estimate from the real sample; `research/facets-storage.mts`), about 9.3 MB at 90k jobs, which is 1.2% of the 750 MB `CATALOG_DATABASE_BUDGET_MB` ceiling. `PLANNED_BYTES_PER_JOB` (7,000) needs no change. Saved searches are a few hundred bytes each, at most 25 per account.
+- Verification (local embedded PostgreSQL; `.env` not read): lint and typecheck pass; `npm test` 220/220 (new: `job-facets.test.ts`, `catalog-filters.test.ts` with 11 DB tests covering every filter, unknowns and strict mode, sponsorship negations, salary currencies and periods, related-title chips, excluded words, new-since counts, two-account isolation for saved searches and hide-saved/applied); `npm run test:migration` passes; `npm run build` passes; `npm run test:browser` 60 checks (new: option counts → chips, phone filter sheet with "Show N jobs", type-ahead pick, related chips removal, saving a search; the fixture now runs the real facets backfill); `npm run test:workspace` 14/14. Lint once slipped into a commit with a wrong LIKE escape in type-ahead; fixed in the next commit.
+- Carryover: Phase 5 next (benchmark at production size; type-ahead and facet-count queries are candidates for indexes in 5.6).
+
 ## Entry format for later sessions
 
 ```markdown
