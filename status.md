@@ -200,6 +200,12 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - For owner review later: My Jobs tab order and the action panel's layout.
 - Carryover: 6.8 then 6.7 can run before or with Phase 7.
 
+## 2026-11-29 — Phase 7 — Checkpoint (started)
+
+- State: In progress. Branch `phase-7-preparation` (stacked on Phase 6), no Phase 7 commits yet.
+- Finding so far: `/prepare` already runs one job-linked flow (CV → keywords → documents → answers → apply) that keeps the original CV unchanged and separate from tailored versions. Phase 7 work is the gaps against 7.1–7.4: a progress summary (original vs per-job CV, last saved, what's missing), verdict-first review, AI states from the shared error catalogue, and companion requirements with an employer-link fallback.
+- Session notes for a resume: git here needs `safe.directory` (the checkout is owned by another Windows account); this session passes it per process through `GIT_CONFIG_COUNT`. Tests must run with `DATABASE_URL` set to the local embedded Postgres (`npm run db:start`, 127.0.0.1:54329); `scripts/test.mjs` now refuses anything else. The benchmark database is `jobcompass_bench` (`node --env-file=.env --import=tsx scripts/benchmark-reads.mts`).
+
 ## Entry format for later sessions
 
 ```markdown
