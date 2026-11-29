@@ -14,6 +14,7 @@ import {
 import { api, useResource } from "./client";
 import { useMatchAccess } from "./MatchAccess";
 import LoadState from "./LoadState";
+import MyJobActions from "./MyJobActions";
 import MatchPreferences from "./MatchPreferences";
 import type { MatchSettings } from "./match-types";
 import type { jobWorkspace } from "@/lib/job-workspace";
@@ -23,24 +24,45 @@ import VerdictPanel, { VerdictBadge, VerdictEmpty } from "./VerdictPanel";
 type Data = Awaited<ReturnType<typeof jobWorkspace>>;
 const tabs = [
   ["matching", "Matching jobs"],
-  ["queued", "To apply"],
-  ["applied", "Applied"],
-  ["interviews", "Interviews"],
-  ["offers", "Offers"],
   ["saved", "Saved"],
+  ["queued", "To apply"],
+  ["applications", "Applications"],
   ["passed", "Skipped"],
+  ["all", "All jobs"],
 ] as const;
+const stages = [
+  ["", "All stages"],
+  ["preparing", "Preparing"],
+  ["applied", "Applied"],
+  ["interview", "Interview"],
+  ["offer", "Offer"],
+  ["closed", "Closed"],
+] as const;
+/** Old tab links open the matching application stage. */
+const legacyTabs: Record<string, string> = {
+  applied: "applied",
+  interviews: "interview",
+  offers: "offer",
+};
+const shortDate = (value: string) =>
+  new Date(value).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+  });
 export default function JobWorkspace() {
   const router = useRouter(),
     params = useSearchParams();
   const matches = useMatchAccess();
-  const tab = params.get("tab") || "matching";
+  const rawTab = params.get("tab") || (matches ? "matching" : "saved");
+  const tab = legacyTabs[rawTab] ? "applications" : rawTab;
+  const stage = legacyTabs[rawTab] || params.get("stage") || "";
   // `?job=` is the shared selected-job parameter; `?selected=` is the older name.
   const selectedId = params.get("job") || params.get("selected");
   const verdictFilter = params.get("verdict") || "";
   const verdictSort = params.get("sort") === "verdict";
   const query = new URLSearchParams({
     tab,
+    ...(stage ? { stage } : {}),
     page: params.get("page") || "1",
     q: params.get("q") || "",
     ...(verdictFilter ? { verdict: verdictFilter } : {}),
@@ -136,17 +158,35 @@ export default function JobWorkspace() {
         </div>
       </header>
       <nav className="job-workspace-tabs" aria-label="Job stages">
-        {tabs.map(([key, label]) => (
-          <Link
-            key={key}
-            href={`/my-jobs?tab=${key}`}
-            aria-current={tab === key ? "page" : undefined}
-          >
-            {label}
-            {data && key !== "matching" && <span>{data.counts[key]}</span>}
-          </Link>
-        ))}
+        {tabs
+          .filter(([key]) => key !== "matching" || matches)
+          .map(([key, label]) => (
+            <Link
+              key={key}
+              href={`/my-jobs?tab=${key}`}
+              aria-current={tab === key ? "page" : undefined}
+            >
+              {label}
+              {data && key !== "matching" && <span>{data.counts[key]}</span>}
+            </Link>
+          ))}
       </nav>
+      {tab === "applications" && (
+        <nav className="job-workspace-stages" aria-label="Application stages">
+          {stages.map(([key, label]) => (
+            <Link
+              key={key || "all"}
+              href={`/my-jobs?tab=applications${key ? `&stage=${key}` : ""}`}
+              aria-current={stage === key ? "page" : undefined}
+            >
+              {label}
+              {data && (
+                <span>{key ? data.counts[key] : data.counts.applications}</span>
+              )}
+            </Link>
+          ))}
+        </nav>
+      )}
       <nav className="job-workspace-more" aria-label="More in My Jobs">
         <span>Also in My Jobs:</span>
         {matches && (
@@ -154,7 +194,7 @@ export default function JobWorkspace() {
         )}
         <Link href="/saved">Saved (job library)</Link>
         <Link href="/applications">Application tracker</Link>
-        <Link href="/jobs">All jobs</Link>
+        <Link href="/jobs">Job library</Link>
       </nav>
       <form
         className="job-workspace-search"
@@ -304,8 +344,10 @@ export default function JobWorkspace() {
                     <strong>{row.title}</strong>
                     <span>{row.location || "Location not specified"}</span>
                     <small>
-                      {row.match?.recommendation.label ||
-                        opportunityStatusLabel(row.status)}
+                      {row.myJob
+                        ? `${row.myJob.stage} · ${shortDate(row.myJob.date)} · Next: ${row.myJob.nextAction.label}`
+                        : row.match?.recommendation.label ||
+                          opportunityStatusLabel(row.status)}
                     </small>
                     <VerdictBadge
                       decision={row.verdict?.decision}
@@ -378,7 +420,20 @@ export default function JobWorkspace() {
                   {selected.detail && (
                     <p className="job-workspace-message">{selected.detail}</p>
                   )}
-                  <div className="job-workspace-actions">
+                  {selected.myJob && (
+                    <MyJobActions
+                      key={selected.myJob.id + selected.myJob.date}
+                      row={selected.myJob}
+                      onChanged={(message) => {
+                        setNotice(message);
+                        refresh();
+                      }}
+                    />
+                  )}
+                  <div
+                    className="job-workspace-actions"
+                    hidden={Boolean(selected.myJob)}
+                  >
                     <Link
                       className="job-workspace-primary"
                       href={`/prepare?source=${selected.source}&jobId=${encodeURIComponent(selected.id)}`}
@@ -396,7 +451,7 @@ export default function JobWorkspace() {
                       </Link>
                     )}
                   </div>
-                  {selected.match && (
+                  {selected.match && !selected.myJob && (
                     <section className="job-workspace-decision">
                       <div>
                         <button
