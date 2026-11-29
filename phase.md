@@ -82,7 +82,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | 6 | One home for saved, to-apply and applications | 1, 2 | Done (6.7 waits on 6.8) |
 | 7 | Preparation, AI results and form filling you can resume | 2, 3, 6 | Done |
 | 8 | Mobile, keyboard and accessibility pass | 1–7 | Done (8.3 screen-reader pass needs a person) |
-| 9 | Release, production check and cleanup | 1–8 | Planned |
+| 9 | Release, production check and cleanup | 1–8 | Blocked: release needs the owner (9.2, 9.3, 9.5) |
 | 10 | Public front page | 1, 3, 4 · F1 before release | Planned |
 | 11 | Startups: shared company database and discovery sources | 2, 4, 5 · decisions S1–S3 | Planned |
 | 12 | Startups: matching and discovery screen | 1, 6, 11 · S4 for all users | Planned |
@@ -345,11 +345,16 @@ Quick wins first (2.1–2.5). They fix most of what you see, with little risk.
 
 **Goal.** The shipped build is traceable, and the originally reported problems can be diagnosed from symptom to fix.
 
-- [ ] **9.1 Checks** on the release commit: `npm run lint`, `npm test`, `npm run test:migration`, `npm run build`, `npm run typecheck`, `npm run check:secrets`, `npm run test:browser`, `npm run test:workspace`, `npm run test:filling` (Node 24, isolated fixture DB).
-- [ ] **9.2 Preview check** of the full journey, including offline/slow API, feed degradation, retired listing, AI quota, concurrent edits and a legacy deep link. Phase 5 targets re-measured on the tested build.
-- [ ] **9.3 Release** with the owner's OK: confirm env and migration compatibility, keep a rollback point, record build and migration IDs. After it's live: signed-in smoke test, then compare error codes, latency, board freshness and storage before vs after.
-- [ ] **9.4 Docs:** update `README.md`, `docs/PROJECT_GUIDE.md` and the feature guides to match the new routes and flags. Add a short "Troubleshooting" section (symptom → what it means → what to do, using the request ID from Phase 2.3).
-- [ ] **9.5 Repo tidy-up (ask the owner first):** move the outdated root handoffs (`GPT_STATUS_UPDATE.md`, `GPT_STATUS_UPDATE_AI.md`, `UPGRADE_STATUS.md`, `VERIFICATION.md`, `*_REA_ANALYSIS.md`, `PUBLIC_RELEASE.md`) into `docs/archive/` or out of the repo. Decide whether `phase.md` and `status.md` get committed.
+- [x] **9.1 Checks** on the release commit: `npm run lint`, `npm test`, `npm run test:migration`, `npm run build`, `npm run typecheck`, `npm run check:secrets`, `npm run test:browser`, `npm run test:workspace`, `npm run test:filling` (Node 24, isolated fixture DB).
+  - Done on `8dcc8e2` (branch `phase-9-release`): lint, test 224/224, test:migration, build, typecheck, check:secrets, test:browser 61/61, test:workspace 14/14, test:filling 5/5. Ran on Node v26.13.1, not 24.
+- [!] **9.2 Preview check** of the full journey, including offline/slow API, feed degradation, retired listing, AI quota, concurrent edits and a legacy deep link. Phase 5 targets re-measured on the tested build.
+  - Needs a preview deployment, which is a push the owner must approve.
+- [!] **9.3 Release** with the owner's OK: confirm env and migration compatibility, keep a rollback point, record build and migration IDs. After it's live: signed-in smoke test, then compare error codes, latency, board freshness and storage before vs after.
+  - Needs the owner's OK: push, merge, deploy, plus two production migrations (202611290001_catalog_facets, 202611290002_saved_searches) and then the facets backfill.
+- [x] **9.4 Docs:** update `README.md`, `docs/PROJECT_GUIDE.md` and the feature guides to match the new routes and flags. Add a short "Troubleshooting" section (symptom → what it means → what to do, using the request ID from Phase 2.3).
+  - Done: README (features, four places, old links), PROJECT_GUIDE (My Jobs, filters, feed checks) and a Troubleshooting table keyed to request IDs.
+- [!] **9.5 Repo tidy-up (ask the owner first):** move the outdated root handoffs (`GPT_STATUS_UPDATE.md`, `GPT_STATUS_UPDATE_AI.md`, `UPGRADE_STATUS.md`, `VERIFICATION.md`, `*_REA_ANALYSIS.md`, `PUBLIC_RELEASE.md`) into `docs/archive/` or out of the repo. Decide whether `phase.md` and `status.md` get committed.
+  - Ask the owner first (per the roadmap).
 
 **Release blockers:** any data loss, account-isolation leak, duplicate write, or path that could submit or mark Applied without the user's confirmation.
 
