@@ -226,6 +226,26 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - Verification: lint and typecheck pass; build passes; `npm run test:browser` 61/61 with an empty audit. Unit tests unchanged since Phase 7 (CSS and test script only). Not checked: colour contrast (existing tokens, no automated contrast check here) and 200% zoom.
 - Carryover: Phase 9. Its release steps (9.3) and repo tidy-up (9.5) need the owner; 9.1, 9.2 and 9.4 can run.
 
+## 2026-11-30 — Phase 10 — Public front page
+
+- State: Done locally, except the video (F1). Branch `phase-10-front-page` (stacked on Phase 9), not pushed.
+- Work: signed-out visitors to the hosted site get the approved front page at `/`; everyone else goes to Discover. Ported from `docs/design/front-page-preview.html`: same markup (served as static trusted HTML), same animation script, CSS scoped under `.front-page`, Inter self-hosted for this page only. Removed until decided: the hot-linked stock video (F1, so the gradient fallback shows) and the startups section (until Phases 11–12).
+- Verification: `npm test` 224/224, lint and typecheck pass, build passes, `npm run test:browser` 62/62. New check: `/` signed out, no overflow at 1440 and 390 px, no startups section, no video source, Create account shown, reduced motion lands on the final frame. Screenshots `test-results/front-page-1440.png` and `-390.png` match the reference layout. LCP on a phone profile was not measured.
+
+## 2026-11-30 — Autopilot stopped — what I need from you
+
+- Why I stopped: everything that remains needs you. Phases 1–8 and 10 are done locally on stacked branches `phase-1-navigation` → … → `phase-10-front-page` (nothing pushed). Phase 9's release steps are a push, deploy and production migration. Phases 11–14 add a shared company database and depend on S1–S4 (shared AI, storage headroom, background processing, opening to all users); building tables before S2 would grow a database that is already near its storage budget.
+- Please decide or do:
+  1. **Review and push** the branch stack, or tell me how you want it merged (one PR per phase, or squashed).
+  2. **2.6**: from the Neon and Vercel dashboards, tell me provider, region, pooled yes/no and autosuspend (steps are in the Phase 2 entry). Never the URL.
+  3. **9.3 release**: OK to deploy, then run migrations `202611290001_catalog_facets` and `202611290002_saved_searches` on production, then `scripts/backfill-catalog-facets.ts --execute` against production (it stops at 92% of the storage budget).
+  4. **F1**: owner footage or a licensed clip for the front page video, or keep the gradient.
+  5. **S1–S6** for the startup track (Phases 11–14).
+  6. **9.5** repo tidy-up: OK to move the old handoff files into `docs/archive/`?
+- Open items you can schedule: 6.8 (add job by URL, Quick Browse, tracker URL and follow-up date, Removed list in My Jobs), then 6.7 redirects; 8.3 a real screen-reader pass; 4.1 extractor gaps (feed remote flags, "without employer sponsorship" phrasing).
+- For screen-by-screen review: Discover header and filter bar, row density, My Jobs tabs and action panel, preparation progress summary and manual steps, front page without video.
+- To resume: run the same autopilot prompt. Local test runs need `npm run db:start` and `DATABASE_URL` pointing at 127.0.0.1:54329.
+
 ## Entry format for later sessions
 
 ```markdown

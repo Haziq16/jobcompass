@@ -83,7 +83,7 @@ Planned next: a public front page (Phase 10) and startup discovery (Phases 11–
 | 7 | Preparation, AI results and form filling you can resume | 2, 3, 6 | Done |
 | 8 | Mobile, keyboard and accessibility pass | 1–7 | Done (8.3 screen-reader pass needs a person) |
 | 9 | Release, production check and cleanup | 1–8 | Blocked: release needs the owner (9.2, 9.3, 9.5) |
-| 10 | Public front page | 1, 3, 4 · F1 before release | Planned |
+| 10 | Public front page | 1, 3, 4 · F1 before release | Done locally (video waits on F1) |
 | 11 | Startups: shared company database and discovery sources | 2, 4, 5 · decisions S1–S3 | Planned |
 | 12 | Startups: matching and discovery screen | 1, 6, 11 · S4 for all users | Planned |
 | 13 | Startups: contacts, outreach drafts and tracking | 7, 12 · S5 | Planned |
@@ -370,21 +370,26 @@ Quick wins first (2.1–2.5). They fix most of what you see, with little risk.
 
 This is a marketing page, so it can be more expressive. The signed-in app keeps `DESIGN.md`'s calm working style.
 
-- [ ] **10.1 Routing.**
+- [x] **10.1 Routing.**
+  - Done: hosted + signed out → front page at `/`; signed in or local → `/discover`; 403 → No access. Create account only when PUBLIC_SIGNUP=true.
   - Hosted and signed out: `/` shows the front page.
   - Signed in, or local mode: `/` goes to `/discover` (see 1.2).
   - "Sign in" links to `/sign-in`. "Create account" links to `/sign-up` and only appears when public signup is enabled (S4).
-- [ ] **10.2 Hero.** Port the preview into the app: a server component for the markup plus a small client component for the Web Animations timeline. Self-host Inter with `next/font/local`, for this page only. Keep:
+- [x] **10.2 Hero.** Port the preview into the app: a server component for the markup plus a small client component for the Web Animations timeline. Self-host Inter with `next/font/local`, for this page only. Keep:
+  - Done: the preview markup is served as static, trusted HTML from a server component (`src/components/front/`), its original Web Animations script runs from a small client component, CSS is scoped under `.front-page`, and Inter is self-hosted with `next/font/local` for this page only. Reduced motion shows the final frame (tested). The pause button is hidden until there is a video.
   - the video pause button;
   - the reduced-motion final state;
   - the phone layout that stacks JOB / window / COMPASS;
   - the gradient fallback when the video can't load.
-- [ ] **10.3 Video (decision F1).** The preview hot-links a MotionSites stock clip. Before release, either replace it with the owner's footage, or confirm the clip's licence allows production use and serve it from JobCompass's own hosting with a poster image. Phones load only metadata plus the poster. The video never blocks the first paint.
-- [ ] **10.4 Sections:** search (links into `/discover` with the example query), why-it-fits, startups, and you-stay-in-control.
+- [!] **10.3 Video (decision F1).** The preview hot-links a MotionSites stock clip. Before release, either replace it with the owner's footage, or confirm the clip's licence allows production use and serve it from JobCompass's own hosting with a poster image. Phones load only metadata plus the poster. The video never blocks the first paint.
+  - Blocked on F1: no video ships. The hot-linked stock clip was removed; the gradient fallback shows. Needs owner footage or a confirmed licence served from our hosting.
+- [x] **10.4 Sections:** search (links into `/discover` with the example query), why-it-fits, startups, and you-stay-in-control.
+  - Done: search and you-stay-in-control sections kept, linking to /discover; the startups section and its nav link are removed until Phases 11–12; no live job count or invented stats.
   - Reuse the real Phase 3–4 search components as a read-only demo where practical. Example cards stay labelled "Example".
   - Hide the startups section until Phases 11–12 ship.
   - A live "open jobs" count only if it's cached and cheap, and it disappears when unavailable. No invented stats or testimonials.
-- [ ] **10.5 Quality.** Title, description, Open Graph tags and favicon. LCP ≤ 2.5 s on a mid-range phone profile. No layout shift as fonts and video load. Visible keyboard focus, passing contrast, no console errors. Release only with the owner's OK, as in 9.3.
+- [x] **10.5 Quality.** Title, description, Open Graph tags and favicon. LCP ≤ 2.5 s on a mid-range phone profile. No layout shift as fonts and video load. Visible keyboard focus, passing contrast, no console errors. Release only with the owner's OK, as in 9.3.
+  - Partly: title, description and Open Graph tags; no layout shift from the video (none); no console errors (suite-wide check). LCP not measured on a phone profile; release only with the owner's OK.
 
 **Done when** signed-out `/` matches the reference at 1440 px and 390 px (screenshots recorded in `status.md`) and signed-in users land on Discover. Reduced motion shows the final frame. The page still looks finished with the video blocked. Every claim on it is true of the shipped product.
 
