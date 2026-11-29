@@ -35,6 +35,10 @@ test("one count, scoped to what is on screen", () => {
     "Showing 1–1 of 1 job matching your search",
   );
   assert.equal(countLabel(0, 1, 30, true), "No jobs match this search");
+  assert.equal(
+    countLabel(10000, 1, 30, false, true),
+    "Showing 1–30 of 10,000+ jobs",
+  );
   assert.equal(countLabel(0, 1, 30, false), "No jobs yet");
   // A stale deep link past the last page still says how many exist.
   assert.equal(countLabel(10, 9, 30, false), "10 jobs");

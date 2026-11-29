@@ -72,6 +72,7 @@ type Listing = {
 type Result = {
   jobs: Listing[];
   total: number;
+  totalCapped?: boolean;
   related?: string[];
   page: number;
   pages: number;
@@ -597,7 +598,13 @@ export default function CatalogDiscovery({
           {loading && !data
             ? "Finding opportunities…"
             : data
-              ? countLabel(data.total, data.page, PAGE_SIZE, searching)
+              ? countLabel(
+                  data.total,
+                  data.page,
+                  PAGE_SIZE,
+                  searching,
+                  data.totalCapped,
+                )
               : "Opportunities"}
         </h2>
         <p className="catalog-sort-note">{sortMeaning(sort)}</p>

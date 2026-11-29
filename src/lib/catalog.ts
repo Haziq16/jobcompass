@@ -424,6 +424,53 @@ export function catalogFilters(params: URLSearchParams) {
   }
   return Prisma.sql`${Prisma.join(clauses, " AND ")}`;
 }
+/** Searches return at most this many results (30 per page). */
+export const MAX_RESULTS = 10_000;
+const MAX_PAGE = Math.ceil(MAX_RESULTS / 30);
+const BOARDS_CACHE_MS = 60_000;
+let boardsCache: {
+  at: number;
+  value: Promise<
+    {
+      id: string;
+      name: string;
+      platform: string;
+      jobCount: number;
+      lastSuccessAt: Date | null;
+      error: string | null;
+    }[]
+  >;
+} | null = null;
+/**
+ * Enabled boards for catalogue stats and the company list. Shared public
+ * data, cached briefly so it is not re-read on every page. Tests read it fresh.
+ */
+function enabledBoards() {
+  const fresh =
+    boardsCache &&
+    Date.now() - boardsCache.at < BOARDS_CACHE_MS &&
+    process.env.JOBCOMPASS_TEST !== "true";
+  if (!fresh) {
+    const value = authDb.catalogBoard.findMany({
+      where: { enabled: true },
+      select: {
+        id: true,
+        name: true,
+        platform: true,
+        jobCount: true,
+        lastSuccessAt: true,
+        error: true,
+      },
+      orderBy: { name: "asc" },
+    });
+    value.catch(() => {
+      boardsCache = null;
+    });
+    boardsCache = { at: Date.now(), value };
+  }
+  return boardsCache!.value;
+}
+
 export async function listCatalog(
   params: URLSearchParams,
   additionalWhere?: Prisma.Sql,
@@ -442,9 +489,11 @@ export async function listCatalog(
   // title/company fields; description-only matches use the honest date tie-break.
   const relevance = Prisma.sql`ts_rank_cd(setweight(to_tsvector('simple',j.title),'A') || setweight(to_tsvector('simple',j.employer),'B'),websearch_to_tsquery('simple',${searchText(query, params)}))`;
   const requested = Number(params.get("page"));
+  // Results stop at MAX_RESULTS: deeper OFFSETs cost a full sort for pages
+  // nobody reads. Old deep links open the last page that exists.
   const page =
     Number.isSafeInteger(requested) && requested > 0
-      ? Math.min(requested, 10000)
+      ? Math.min(requested, MAX_PAGE)
       : 1;
   const dateOrder =
     params.get("sort") === "found"
@@ -461,21 +510,12 @@ export async function listCatalog(
       authDb.$queryRaw<
         { id: string }[]
       >`SELECT j.id FROM "CatalogJob" j JOIN "CatalogBoard" b ON b.id=j."boardId" WHERE ${where} ORDER BY ${order} LIMIT 30 OFFSET ${(page - 1) * 30}`,
+      // Counting stops just past MAX_RESULTS ("10,000+"), so broad searches
+      // never count the whole catalogue.
       authDb.$queryRaw<
         { count: number }[]
-      >`SELECT COUNT(*)::int AS count FROM "CatalogJob" j JOIN "CatalogBoard" b ON b.id=j."boardId" WHERE ${where}`,
-      authDb.catalogBoard.findMany({
-        where: { enabled: true },
-        select: {
-          id: true,
-          name: true,
-          platform: true,
-          jobCount: true,
-          lastSuccessAt: true,
-          error: true,
-        },
-        orderBy: { name: "asc" },
-      }),
+      >`SELECT COUNT(*)::int AS count FROM (SELECT 1 FROM "CatalogJob" j JOIN "CatalogBoard" b ON b.id=j."boardId" WHERE ${where} LIMIT ${MAX_RESULTS + 1}) counted`,
+      enabledBoards(),
       authDb.catalogSync.findUnique({
         where: { id: "global" },
         select: { startedAt: true, finishedAt: true, leaseUntil: true },
@@ -521,7 +561,8 @@ export async function listCatalog(
   });
   const personalById = new Map(personal.map((s) => [s.providerId, s.job]));
   const rowsById = new Map(rows.map((j) => [j.id, j]));
-  const total = count[0].count;
+  const totalCapped = count[0].count > MAX_RESULTS;
+  const total = Math.min(count[0].count, MAX_RESULTS);
   const recentCutoff = Date.now() - 48 * 3600_000;
   const healthy = boards.filter(
     (b) => b.lastSuccessAt && b.lastSuccessAt.valueOf() > recentCutoff,
@@ -538,7 +579,11 @@ export async function listCatalog(
         recommendation: recommendationReasons(
           {
             ...listing,
-            searchText: catalogSearchText({ ...j, description, department }),
+            searchText: catalogSearchText({
+              ...j,
+              description,
+              department,
+            }),
           },
           personalization,
         ),
@@ -547,6 +592,7 @@ export async function listCatalog(
       };
     }),
     total,
+    totalCapped,
     related: relatedForSearch(query, params),
     personalization: {
       active: useProfile,

@@ -183,6 +183,8 @@ export function countLabel(
   page: number,
   pageSize: number,
   searching: boolean,
+  /** The server stopped counting at `total`; there are more. */
+  capped = false,
 ) {
   if (total === 0)
     return searching ? "No jobs match this search" : "No jobs yet";
@@ -191,7 +193,7 @@ export function countLabel(
   const range =
     first > total
       ? `${total.toLocaleString("en-US")} ${total === 1 ? "job" : "jobs"}`
-      : `Showing ${first.toLocaleString("en-US")}–${last.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${total === 1 ? "job" : "jobs"}`;
+      : `Showing ${first.toLocaleString("en-US")}–${last.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}${capped ? "+" : ""} ${total === 1 ? "job" : "jobs"}`;
   return searching ? `${range} matching your search` : range;
 }
 
