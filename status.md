@@ -345,6 +345,12 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - Next after that: Phase 13, then release 2.
 - **Retry (same day):** promoted `dpl_HimHv4QtprCVsEh7qcaoieXHDFUj` (the `8e8abb0` build) to production. Smoke failed again at owner sign-in (401, line 79), so I rolled back to `dpl_HoTfrVCDUfLz6TPkEW73BNc9545D` again (confirmed). The backfill wasn't run. Likely cause, found in the script without opening the login file: it captured the password with `(.+)$`, which keeps a trailing carriage return when the file has Windows line endings. `scripts/smoke-hosted.mjs` (local only, git-ignored) now trims the email and password. If the password itself is wrong, this won't help.
 - To continue: say "retry release 1" again. I'll promote, smoke first, then backfill.
+- **Second retry — released.** The owner supplied the current password in chat. The smoke script now takes it from `SMOKE_OWNER_PASSWORD`, set for that one command only and never stored or printed. Steps:
+  1. Promoted `dpl_HimHv4QtprCVsEh7qcaoieXHDFUj` (`main` `8e8abb0`) to production.
+  2. `smoke-hosted.mjs` passed every check: front page, sign-in screen, anonymous denial, closed registration, owner login, private-data reads, usage/settings, CSRF rejection, session revocation.
+  3. Ran `backfill-catalog-facets.ts --execute`: 26,543 catalog rows updated, `done: true`.
+- State: **Release 1 complete.** Production runs `8e8abb0`. Rollback point unchanged: `dpl_HoTfrVCDUfLz6TPkEW73BNc9545D` plus Neon branch `before-release-1`.
+- For the owner: the password was shared in chat, so consider changing it, and update `.owner-login.txt` so future smoke runs don't need the override.
 
 ## Entry format for later sessions
 
