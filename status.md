@@ -395,6 +395,15 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
   2. Say "go release 2". If `.owner-login.txt` still has the old password, give the smoke password again or update the file.
 - After release 2: the final status entry. Still yours: 8.3, 9.5, S6 (Phase 14 stays blocked), the Startups placement review, and whether the app connection is pooled (2.6: region `ap-southeast-1`, migration connection unpooled).
 
+## 2026-11-30 — Release 2 — Phases 11–13
+
+- State: In progress.
+- Rollback point (recorded 2026-11-30T12:18Z, before any change):
+  - Database: Neon branch `before-release-2` (`br-silent-pine-b3u7hrwf`), project `jobcompass-db` (`lucky-firefly-27292288`, `aws-ap-southeast-1`). Created from `main` (`br-muddy-rain-b3244vqb`) at LSN `3/1BF89AF0`, with no compute.
+  - App: production deployment `dpl_HimHv4QtprCVsEh7qcaoieXHDFUj` (`main` `8e8abb0`).
+- Note: the project has no `before-release-1` branch, so release 1's database rollback reference isn't available. `before-release-2` already covers the state after release 1.
+- Paused: a smoke check against the current production (before any change) failed at owner sign-in with the `.owner-login.txt` password (401). Waiting for the current password. Nothing pushed, migrated or deployed yet.
+
 ## Entry format for later sessions
 
 ```markdown
