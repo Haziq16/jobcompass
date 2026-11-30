@@ -343,6 +343,8 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
   2. Say "retry release 1". I'll redeploy `8e8abb0` (migrations are done), re-run the backfill and the smoke checks, and roll back again if anything fails.
   3. Before release 2: create the Neon branch `before-release-2`. Its migrations are already applied, so release 2 is only a deploy, backfill-free.
 - Next after that: Phase 13, then release 2.
+- **Retry (same day):** promoted `dpl_HimHv4QtprCVsEh7qcaoieXHDFUj` (the `8e8abb0` build) to production. Smoke failed again at owner sign-in (401, line 79), so I rolled back to `dpl_HoTfrVCDUfLz6TPkEW73BNc9545D` again (confirmed). The backfill wasn't run. Likely cause, found in the script without opening the login file: it captured the password with `(.+)$`, which keeps a trailing carriage return when the file has Windows line endings. `scripts/smoke-hosted.mjs` (local only, git-ignored) now trims the email and password. If the password itself is wrong, this won't help.
+- To continue: say "retry release 1" again. I'll promote, smoke first, then backfill.
 
 ## Entry format for later sessions
 
