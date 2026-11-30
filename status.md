@@ -267,6 +267,21 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - Verification: `npm test` 225/225; lint, typecheck, build, `check:secrets` pass; `test:browser` 64/64 (browser checks rewritten for My Jobs, including the phone first-row position after laying Verdict/Order side by side), `test:workspace` 14/14, `test:filling` pass, `test:migration` pass.
 - Carryover: release 1.
 
+## 2026-11-30 — Release 1 — Pushed, not deployed
+
+- State: Incomplete. GitHub only; production is unchanged.
+- Revision: `main` fast-forwarded to `8e8abb0` and pushed with all phase branches. GitHub CI run 46312838220 green.
+- Work: Nothing deployed. The live site still shows the old sign-in page. No rollback point (deployment ID plus Neon PITR time) recorded, no production migrations (`202611290001_catalog_facets`, `202611290002_saved_searches`) run, no backfill, no hosted smoke checks.
+- Why: Production migrations must run before the new build is promoted, and running them needs the hosted database config in `.env.hosted`. Loading that file is outside what autopilot may do (never read `.env` files), and the tool permission check refused it.
+- Carryover: See the stop entry at the end of this file.
+
+## 2026-11-30 — Phase 11 — Shared company database and discovery sources
+
+- State: Complete locally. Branch `phase-11-companies` (`e1827fe`, then `4a1d61f` formatting), stacked on `main`; not pushed.
+- Work: Additive migration `202611300001_companies` (Company, CompanyFact, CompanySignal, CompanySource, CompanyMerge, CompanyProviderState, BackgroundJob). `src/lib/companies/`: domain canonicalisation, a public-page fetcher with an SSRF guard (public IPs only, ports 80/443, 2 checked redirects, 512 KB, 8 s, robots.txt), rules-only fact extraction with source quotes (S1), storage cap `COMPANY_STORAGE_CAP_MB` (default 25) that also stops at 92% of the database budget (S2), merge and undo, a leased job queue run by the catalog cron (S3), owner-only access via `STARTUP_MODE` (S4), public pages only (S5). API `/api/companies`; catalog refresh gains `mode=companies` (non-fatal step in `catalog.yml`). Sources noted in `docs/startup-sources.md`. Measured about 1.5 KB per company.
+- Verification: `tests/companies.test.ts` 10/10, lint and typecheck pass.
+- Carryover: Phase 12.
+
 ## Entry format for later sessions
 
 ```markdown
