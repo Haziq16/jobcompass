@@ -377,7 +377,7 @@ Quick wins first (2.1–2.5). They fix most of what you see, with little risk.
   - Done on `8dcc8e2` (branch `phase-9-release`): lint, test 224/224, test:migration, build, typecheck, check:secrets, test:browser 61/61, test:workspace 14/14, test:filling 5/5. Ran on Node v26.13.1, not 24.
 - [!] **9.2 Preview check** of the full journey, including offline/slow API, feed degradation, retired listing, AI quota, concurrent edits and a legacy deep link. Phase 5 targets re-measured on the tested build.
   - Needs a preview deployment, which is a push the owner must approve.
-- [!] **9.3 Release** with the owner's OK: confirm env and migration compatibility, keep a rollback point, record build and migration IDs. After it's live: signed-in smoke test, then compare error codes, latency, board freshness and storage before vs after.
+- [x] **9.3 Release** with the owner's OK: confirm env and migration compatibility, keep a rollback point, record build and migration IDs. After it's live: signed-in smoke test, then compare error codes, latency, board freshness and storage before vs after.
   - Needs the owner's OK: push, merge, deploy, plus two production migrations (202611290001_catalog_facets, 202611290002_saved_searches) and then the facets backfill.
 - [x] **9.4 Docs:** update `README.md`, `docs/PROJECT_GUIDE.md` and the feature guides to match the new routes and flags. Add a short "Troubleshooting" section (symptom → what it means → what to do, using the request ID from Phase 2.3).
   - Done: README (features, four places, old links), PROJECT_GUIDE (My Jobs, filters, feed checks) and a Troubleshooting table keyed to request IDs.

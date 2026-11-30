@@ -397,12 +397,41 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 
 ## 2026-11-30 — Release 2 — Phases 11–13
 
-- State: In progress.
+- State: Complete. Live in production.
 - Rollback point (recorded 2026-11-30T12:18Z, before any change):
   - Database: Neon branch `before-release-2` (`br-silent-pine-b3u7hrwf`), project `jobcompass-db` (`lucky-firefly-27292288`, `aws-ap-southeast-1`). Created from `main` (`br-muddy-rain-b3244vqb`) at LSN `3/1BF89AF0`, with no compute.
   - App: production deployment `dpl_HimHv4QtprCVsEh7qcaoieXHDFUj` (`main` `8e8abb0`).
 - Note: the project has no `before-release-1` branch, so release 1's database rollback reference isn't available. `before-release-2` already covers the state after release 1.
-- Paused: a smoke check against the current production (before any change) failed at owner sign-in with the `.owner-login.txt` password (401). Waiting for the current password. Nothing pushed, migrated or deployed yet.
+- Steps:
+  1. The pre-change smoke check failed on the old password. After the owner updated `.owner-login.txt`, it passed against release 1.
+  2. Fast-forwarded `main` to `ac14ada` and pushed `main`, `phase-11-companies`, `phase-12-startup-matching` and `phase-13-outreach`. GitHub CI run 46419532827 passed on `ac14ada` (no reruns needed).
+  3. `migrate-hosted.mjs` applied `202611300003_outreach`. The Phase 11–12 migrations were already applied during release 1.
+  4. Deployed `main` from a clean worktree as `dpl_BY88E1aHQgxhYVrCd2vE8gXKdb35` (Ready; owns `jobcompass-chi.vercel.app`).
+  5. `smoke-hosted.mjs` passed every check against the new deployment.
+
+## 2026-11-30 — Final — The "finish all" run is done
+
+- What's live: production runs `main` at `ac14ada` (Phases 1–13) as deployment `dpl_BY88E1aHQgxhYVrCd2vE8gXKdb35` on `jobcompass-chi.vercel.app`. The database has all 25 migrations, and the catalogue facets were backfilled during release 1.
+- Rollback references:
+  - App: `dpl_HimHv4QtprCVsEh7qcaoieXHDFUj` (release 1, `8e8abb0`), then `dpl_HoTfrVCDUfLz6TPkEW73BNc9545D` (before release 1). Roll back with `vercel rollback <id>` using the pinned CLI 64.7.0.
+  - Database: Neon branch `before-release-2` (`br-silent-pine-b3u7hrwf`). There is no `before-release-1` branch in the project. Every release 1–2 migration only adds tables or columns, so the older deployments still run on today's database.
+- Branches on GitHub: `main` = `phase-13-outreach` = `ac14ada` plus this status commit; earlier phase branches are pushed and unchanged.
+- Waiting for you:
+  1. **Startups visibility:** Startups and outreach are owner-only (`STARTUP_MODE` unset means owner). Do a screen-by-screen review of the Startups view and its place in Discover's switch (12.4). Opening it to everyone means setting `STARTUP_MODE=all`, a hosted env change only you can make.
+  2. **2.6:** the region is `ap-southeast-1` and the migration connection is unpooled. Whether the app's own connection is pooled, and the autosuspend setting, are still to be read from the Neon or Vercel dashboard.
+  3. **8.3:** a real screen-reader pass of the critical path.
+  4. **9.2:** a preview check of the full journey on a hosted preview.
+  5. **9.5:** OK to move the old handoff files into `docs/archive/`?
+  6. **S6:** mailbox choice for Phase 14 (approved email sending). It stays blocked until then.
+  7. **Security:** GitHub reports one moderate Dependabot alert on `main`. I didn't check or change dependencies.
+  8. **Password:** an earlier owner password was shared in chat. If it's still in use anywhere, change it.
+- Known gaps:
+  - Outreach drafts haven't been tried with a real AI provider; the tests use stand-ins.
+  - Startup ranking was checked on fixtures, not real company data.
+  - Languages, time-zone window and salary are collected but don't affect the score.
+  - One Phase 11 test is timing-sensitive (failed once locally; CI passed).
+  - `scripts/smoke-hosted.mjs` is git-ignored. Its local changes (front-page check, credential trim, `SMOKE_OWNER_PASSWORD` override) exist only on this machine.
+- Autopilot stopped: everything that can be finished without you is done.
 
 ## Entry format for later sessions
 
