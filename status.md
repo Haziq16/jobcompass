@@ -380,6 +380,21 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
   - One Phase 11 test ("submissions are rate-limited…") failed once in a full run and passed in two reruns and alone. It's timing-sensitive; carried over.
 - Carryover: release 2. It needs the Neon branch `before-release-2` first.
 
+## 2026-11-30 — Autopilot paused — release 2 needs a Neon branch
+
+- Why I stopped: the owner asked me to stop before release 2 so they can create the Neon branch `before-release-2`.
+- Ready to release: `phase-13-outreach` at `5e72213` (Phases 11–13 stacked on `main` `8e8abb0`). All local checks pass. Nothing pushed yet.
+- Release 2 plan, once the branch exists:
+  1. Record the rollback point: `before-release-2` plus the production deployment ID (currently `dpl_HimHv4QtprCVsEh7qcaoieXHDFUj`).
+  2. Fast-forward `main` to `5e72213`, push `main` and the phase branches, and wait for green CI.
+  3. Run `migrate-hosted.mjs`. Only `202611300003_outreach` is new; the Phase 11–12 migrations were applied during release 1. All are additive.
+  4. Deploy `main`.
+  5. Run `smoke-hosted.mjs`, rolling back to the recorded deployment if any check fails. No backfill is needed for release 2.
+- What I need from you:
+  1. Create the Neon branch `before-release-2`.
+  2. Say "go release 2". If `.owner-login.txt` still has the old password, give the smoke password again or update the file.
+- After release 2: the final status entry. Still yours: 8.3, 9.5, S6 (Phase 14 stays blocked), the Startups placement review, and whether the app connection is pooled (2.6: region `ap-southeast-1`, migration connection unpooled).
+
 ## Entry format for later sessions
 
 ```markdown
