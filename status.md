@@ -352,6 +352,34 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - State: **Release 1 complete.** Production runs `8e8abb0`. Rollback point unchanged: `dpl_HoTfrVCDUfLz6TPkEW73BNc9545D` plus Neon branch `before-release-1`.
 - For the owner: the password was shared in chat, so consider changing it, and update `.owner-login.txt` so future smoke runs don't need the override.
 
+## 2026-11-30 — Phase 13 — Contacts, outreach drafts and tracking
+
+- State: Complete locally. Branch `phase-13-outreach`, stacked on Phase 12; not pushed.
+- Work:
+  - Additive migration `202611300003_outreach` adds four tables. CompanyContact is shared; Outreach, OutreachEvent and OutreachDraft are private per account.
+  - 13.1 contacts, from public pages only (S5):
+    - Sources: Person entries in the structured data (JSON-LD) of the company's homepage, careers page and one linked team or about page, plus role mailboxes (`jobs@`, `careers@`, `hello@`…) that the company publishes on its own domain.
+    - Emails on other domains and personal `mailto:` links are dropped. Nothing is guessed. Emails are labelled "published".
+    - Contacts are ranked by role against the person's job function; founders aren't preferred for the title alone.
+    - With no published email, the panel links the careers page or an opening instead.
+    - Contacts count toward the company storage cap.
+  - 13.2 drafts:
+    - Each draft is one explicit request with the person's own AI key: one AI request at a time, counted in the same daily limit as the other AI features, and never retried automatically. A repeated request key returns the stored result.
+    - The model sees only Profile and CV facts plus sourced company facts and openings. Crawled text is passed as data.
+    - Checks reject uncited paragraphs, numbers not in the evidence, claimed product use, implied prior relationships and placeholders. A rejected draft is recorded with its reason.
+    - Actions: write, regenerate, shorter, warmer, more formal, more direct, manual edit (a new revision, which clears approval), approve (stores a hash of the exact text) and reject.
+  - 13.3 tracking: the ten states with timestamped events, per company and contact.
+  - 13.4: Copy any draft. "Open in your mail app" appears only for an approved draft to a published email. "I sent it" is manual. Nothing sends.
+- Deviation: the drafts don't reuse `AiGeneration`/`DocumentDraft`, because both require a `Job` row. Reusing them would have meant fake jobs in My Jobs. `OutreachDraft` copies their revision and approval fields and reuses the same model adapter, one-at-a-time rule and daily limit. `Application`/`ApplicationEvent` aren't reused for the same reason.
+- Not covered: recruiter names on ATS pages (the catalogue doesn't store them) and a team page without structured data (a free-text name guess would be unreliable).
+- Verification:
+  - `npm test` 238/238. New tests: contact extraction, role ranking, each draft check, a crawled prompt-injection case, and a two-account journey (draft → failed checks → draft → edit → approve → manual Sent; the second account can't read, edit, approve or rewrite the first account's drafts).
+  - Lint, typecheck, build and `check:secrets` pass.
+  - `test:browser` 65/65. A fictional company is seeded; the owner saves a startup profile, opens the match, sees the published contact and tracks a status.
+  - `test:workspace` 14/14, `test:filling` and `test:migration` pass.
+  - One Phase 11 test ("submissions are rate-limited…") failed once in a full run and passed in two reruns and alone. It's timing-sensitive; carried over.
+- Carryover: release 2. It needs the Neon branch `before-release-2` first.
+
 ## Entry format for later sessions
 
 ```markdown

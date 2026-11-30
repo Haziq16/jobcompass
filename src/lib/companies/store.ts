@@ -15,6 +15,7 @@ const companyTables = [
   "CompanySource",
   "CompanyMerge",
   "CompanyProviderState",
+  "CompanyContact",
 ];
 
 /** S2: company data has a hard cap inside the database budget, and never

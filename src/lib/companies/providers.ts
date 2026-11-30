@@ -3,6 +3,7 @@ import { AppError } from "../contracts";
 import { boardUrl, type CatalogPlatform } from "../catalog-boards";
 import { atsBoard, canonicalDomain, publicBoardPage } from "./domain";
 import { extractCompany } from "./extract";
+import { contactsIn, recordContacts, teamPageUrl } from "./contacts";
 import { fetchPublicPage, robotsAllow, type FetchDeps } from "./public-fetch";
 import { assertCompanyRoom, recordFacts, upsertCompany } from "./store";
 
@@ -129,6 +130,8 @@ async function readCompanySite(url: string, deps?: FetchDeps) {
     ? extractCompany(careers.html, careers.url)
     : null;
   if (fromCareers) boards = [...boards, ...fromCareers.atsBoards];
+  const teamUrl = teamPageUrl(home.html, home.url, domain);
+  const team = teamUrl ? await readPage(teamUrl, deps).catch(() => null) : null;
   await assertCompanyRoom();
   const company = await upsertCompany({ name, domain, board: null });
   await recordFacts(company.id, found.facts, {
@@ -143,6 +146,9 @@ async function readCompanySite(url: string, deps?: FetchDeps) {
       ),
       { url: careers.url, type: "careers" },
     );
+  for (const page of [home, careers, team])
+    if (page)
+      await recordContacts(company.id, contactsIn(page.html, domain), page.url);
   for (const board of boards) {
     const id = await addCandidate(board, name);
     if (id)

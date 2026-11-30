@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowUpRight, Bookmark, X } from "lucide-react";
 import { api, errorCode, errorText, useResource } from "./client";
 import LoadState from "./LoadState";
+import StartupOutreach from "./StartupOutreach";
 import { experienceLevels, jobFunctions } from "@/lib/job-facets";
 import {
   industries,
@@ -539,6 +540,12 @@ function CompanyDetail({
           <>Save the company to follow it.</>
         )}
       </p>
+      <StartupOutreach
+        companyId={company.id}
+        fallbackUrl={
+          company.careersUrl || match?.details.vacancies[0]?.url || null
+        }
+      />
       <Decision
         state={d.decision}
         name={company.name}

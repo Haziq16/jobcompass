@@ -533,6 +533,23 @@ const appErrors = {
     "free_space",
   ),
   same_company: e("These are already the same company."),
+  // Outreach drafts (Phase 13): the draft was rejected, nothing was saved as text.
+  outreach_invented_metric: e(
+    "The draft used a number that isn't in your profile, CV or the company's facts, so it was rejected. Try again or write it yourself.",
+  ),
+  outreach_claims_product_use: e(
+    "The draft claimed you use their product, which we can't confirm, so it was rejected. Try again or write it yourself.",
+  ),
+  outreach_implies_relationship: e(
+    "The draft implied you already know this person, so it was rejected. Try again or write it yourself.",
+  ),
+  outreach_placeholder: e(
+    "The draft contained a placeholder instead of real text, so it was rejected. Try again.",
+  ),
+  outreach_profile_required: e(
+    "Add your target roles, skills or CV in Profile so a draft has something true to say.",
+    "edit_input",
+  ),
 } satisfies Record<string, ErrorEntry>;
 
 export const errorCatalogue: Record<string, ErrorEntry> = {

@@ -21,9 +21,24 @@ import {
   startupProfile,
 } from "@/lib/companies/startup-profile";
 import { authDb } from "@/lib/db";
+import { aiMode, canUsePersonalAi } from "@/lib/ai-access";
+import {
+  connectionInput,
+  resolvePersonalCredentials,
+} from "@/lib/personal-ai-connection";
+import { loadSeeker } from "@/lib/companies/matching";
+import {
+  companyOutreach,
+  createOutreachDraft,
+  decideOutreachDraft,
+  draftRequest,
+  editOutreachDraft,
+  outreachStates,
+  setOutreachState,
+} from "@/lib/companies/outreach";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 type Context = { params: Promise<{ path?: string[] }> };
 
 const testRun =
@@ -78,6 +93,77 @@ function handler(req: Request, context: Context) {
         .strict()
         .parse(await readJson(req));
       return Response.json(await decideCompany(data.companyId, data.state));
+    }
+    // Phase 13: contacts, tracking and drafts. Nothing here sends anything.
+    if (path[0] === "outreach") {
+      if (req.method === "GET" && path[1] && !path[2])
+        return Response.json(
+          await companyOutreach(path[1], (await loadSeeker()).functions),
+        );
+      const body = await readJson(req);
+      if (req.method === "POST" && path[1] === "state") {
+        const data = z
+          .object({
+            companyId: z.string().min(1).max(64),
+            contactId: z.string().max(64).default(""),
+            state: z.enum(outreachStates),
+            notes: z.string().max(4000).optional(),
+          })
+          .strict()
+          .parse(body);
+        return Response.json(
+          await setOutreachState(data, data.state, data.notes),
+        );
+      }
+      if (req.method === "POST" && path[1] === "draft") {
+        if (aiMode() === "off") throw new AppError("ai_disabled", 410);
+        if (!canUsePersonalAi(session?.user))
+          throw new AppError("ai_not_available", 403);
+        const data = draftRequest.extend(connectionInput.shape).parse(body);
+        const { provider, model, apiKey, useSavedConnection, ...request } =
+          data;
+        return Response.json(
+          await createOutreachDraft(
+            request,
+            await resolvePersonalCredentials({
+              provider,
+              model,
+              apiKey,
+              useSavedConnection,
+            }),
+          ),
+        );
+      }
+      if (req.method === "POST" && path[1] === "edit") {
+        const data = z
+          .object({
+            id: z.string().min(1).max(64),
+            revision: z.number().int().min(1),
+            subject: z.string().trim().min(1).max(200),
+            content: z.string().trim().min(10).max(10000),
+          })
+          .strict()
+          .parse(body);
+        return Response.json(
+          await editOutreachDraft(
+            data.id,
+            data.revision,
+            data.subject,
+            data.content,
+          ),
+        );
+      }
+      if (req.method === "POST" && path[1] === "decide") {
+        const data = z
+          .object({
+            id: z.string().min(1).max(64),
+            decision: z.enum(["approved", "rejected"]),
+          })
+          .strict()
+          .parse(body);
+        return Response.json(await decideOutreachDraft(data.id, data.decision));
+      }
+      throw new AppError("not_found", 404);
     }
     if (req.method === "GET" && path[0] && path[0] !== "jobs" && !path[1])
       return Response.json(await startupDetail(path[0]));

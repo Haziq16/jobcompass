@@ -527,17 +527,17 @@ Full requirements from the owner: [docs/startup-discovery-brief.md](docs/startup
 
 **Goal.** Help the user reach the right person with a specific, honest message, without ever sending anything.
 
-- [ ] **13.1 Contacts** from public professional sources only (company team/about pages, accelerator founder listings, recruiter names on ATS pages), unless S5 adds a provider.
+- [x] **13.1 Contacts** from public professional sources only (company team/about pages, accelerator founder listings, recruiter names on ATS pages), unless S5 adds a provider.
   - Fields: name, role, company, public profile URL, public business email **only if published**, source, last checked.
   - Email status is labelled as published / provider-returned / pattern guess / deliverability checked. Pattern guesses are off by default and never labelled verified. No private personal contact details.
   - If no suitable email exists, show the careers page, application route or public profile instead.
   - Founders aren't assumed to be the best contact; pick by role.
-- [ ] **13.2 Drafts** (private, reusing `DocumentDraft` + `AiGeneration` with the user's own key, explicit request, metered, no automatic retry).
+- [x] **13.2 Drafts** (private, reusing `DocumentDraft` + `AiGeneration` with the user's own key, explicit request, metered, no automatic retry).
   - Built only from confirmed candidate facts and verified company facts.
   - Edit, regenerate, shorten, change tone, copy, save, approve/reject.
   - Checks reject invented metrics, claimed product use and implied existing relationships.
-- [ ] **13.3 Tracking:** private outreach records per company/contact with states (Discovered · Saved · Researching · Draft ready · Approved · Sent · Replied · Interviewing · Rejected · Archived) and timestamped events. Reuse `Application`/`ApplicationEvent` where it fits.
-- [ ] **13.4 Copy and export only:** copy to clipboard and a prefilled mail link. "Sent" is set manually by the user until Phase 14.
+- [x] **13.3 Tracking:** private outreach records per company/contact with states (Discovered · Saved · Researching · Draft ready · Approved · Sent · Replied · Interviewing · Rejected · Archived) and timestamped events. Reuse `Application`/`ApplicationEvent` where it fits.
+- [x] **13.4 Copy and export only:** copy to clipboard and a prefilled mail link. "Sent" is set manually by the user until Phase 14.
 
 **Done when** drafts can't send, are private to their owner, and approval state is recorded. Injection and two-account isolation tests pass.
 

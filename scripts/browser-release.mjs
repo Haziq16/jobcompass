@@ -105,7 +105,7 @@ execFileSync(
 );
 const db = new PrismaClient({ datasourceUrl: source.toString() });
 await db.$executeRawUnsafe(
-  'TRUNCATE TABLE "ApplicationFillSession", "RateLimit", "CandidateProfile", "ApplicationAnswer", "ApplicationQuestion", "MatchPreferences", "MatchDecision", "MatchAction", "AiConnection", "AiReview", "CatalogBoard", "CatalogJob", "CatalogSync", "User", "Job", "Profile", "Settings", "SearchRun", "ApiRequestLedger", "ProfileVersion", "ResumeAsset", "SavedSearch" CASCADE',
+  'TRUNCATE TABLE "ApplicationFillSession", "RateLimit", "CandidateProfile", "ApplicationAnswer", "ApplicationQuestion", "MatchPreferences", "MatchDecision", "MatchAction", "AiConnection", "AiReview", "CatalogBoard", "CatalogJob", "CatalogSync", "User", "Job", "Profile", "Settings", "SearchRun", "ApiRequestLedger", "ProfileVersion", "ResumeAsset", "SavedSearch", "Company", "CompanySource", "CompanyFact", "CompanyContact", "CompanyMatch", "CompanyDecision", "StartupProfile", "Outreach", "OutreachEvent", "OutreachDraft" CASCADE',
 );
 const catalogNow = new Date();
 await db.catalogBoard.createMany({
@@ -185,6 +185,49 @@ for (let start = 0; start < 3005; start += 200)
     }),
   });
 await db.catalogSync.create({ data: { id: "global", finishedAt: catalogNow } });
+// Phase 12–13: one fictional company behind the fixture-tech board, with a
+// contact published on its own (fictional) team page.
+await db.company.create({
+  data: {
+    id: "fixture-company",
+    name: "Example Labs",
+    domain: "example.test",
+    description: "Developer tools for platform teams.",
+    industries: ["developer_tools"],
+    lastCheckedAt: catalogNow,
+    sources: {
+      create: {
+        provider: "catalog",
+        externalId: "fixture-tech",
+        url: "https://example.test/",
+        lastCheckedAt: catalogNow,
+      },
+    },
+    facts: {
+      create: {
+        field: "description",
+        value: "Developer tools for platform teams.",
+        basis: "explicit",
+        sourceUrl: "https://example.test/",
+        sourceType: "homepage",
+        quote: "Developer tools for platform teams.",
+        confidence: 0.9,
+        extractor: "fixture",
+        version: 1,
+      },
+    },
+  },
+});
+await db.companyContact.create({
+  data: {
+    companyId: "fixture-company",
+    name: "Avery Recruiter",
+    role: "Talent Lead",
+    email: "jobs@example.test",
+    emailStatus: "published",
+    sourceUrl: "https://example.test/team",
+  },
+});
 // The fixture rows are inserted directly, so derive their facets with the
 // same backfill the hosted catalogue uses.
 execFileSync(
@@ -2122,11 +2165,28 @@ try {
   await page
     .getByRole("button", { name: "Save startup profile", exact: true })
     .waitFor();
+  // A preferred industry makes the fixture company a labelled match.
   await page
-    .getByText(/No companies match these filters|Add job titles or skills/)
+    .getByRole("group", { name: "Industries you'd like" })
+    .getByRole("button", { name: "Developer tools", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Save startup profile", exact: true })
+    .click();
+  await page.getByText("Saved. Matches updated.", { exact: true }).waitFor();
+  await page.locator(".startups-row", { hasText: "Example Labs" }).click();
+  const detail = page.getByRole("complementary", { name: "Example Labs" });
+  await detail.getByRole("heading", { name: "Who to contact" }).waitFor();
+  await detail
+    .getByText("jobs@example.test (published on their site)")
     .waitFor();
+  await detail
+    .getByRole("combobox", { name: /^Status with Avery Recruiter/ })
+    .selectOption("Researching");
+  await detail.getByText("Status saved.", { exact: true }).waitFor();
+  await detail.locator(".startups-events").getByText("Researching").waitFor();
   check(
-    "The owner sees Discover → Startups with its profile and an honest empty state",
+    "The owner sees Discover → Startups, saves a startup profile, opens a matched company and tracks outreach with its published contact",
   );
   if (
     await page
