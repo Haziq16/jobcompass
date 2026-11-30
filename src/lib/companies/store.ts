@@ -170,9 +170,17 @@ export async function recordFacts(
   });
   const data: Record<string, string> = {};
   for (const f of all) if (!(f.field in data)) data[f.field] = f.value;
+  const tags = await authDb.companyFact.findFirst({
+    where: { companyId, field: "industries" },
+    orderBy: { checkedAt: "desc" },
+  });
   await authDb.company.update({
     where: { id: companyId },
-    data: { ...data, lastCheckedAt: now },
+    data: {
+      ...data,
+      ...(tags ? { industries: tags.value.split(",") } : {}),
+      lastCheckedAt: now,
+    },
   });
 }
 

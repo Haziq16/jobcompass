@@ -282,6 +282,47 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - Verification: `tests/companies.test.ts` 10/10, lint and typecheck pass.
 - Carryover: Phase 12.
 
+## 2026-11-30 — Phase 12 — Startup matching and the Startups screen
+
+- State: Complete locally. Branch `phase-12-startup-matching`, stacked on Phase 11; not pushed.
+- Work:
+  - Additive migration `202611300002_startup_matching`: StartupProfile, CompanyMatch, CompanyDecision, all private per account.
+  - 12.1: an optional startup profile (LinkedIn, GitHub and portfolio links, with CV links offered as suggestions only; preferred and excluded industries; stages; languages; time-zone window). Matching also reads Profile, job preferences and confirmed application facts. Owner-only per S4.
+  - 12.2–12.3: a deterministic score with cited reasons, gaps and uncertainties, plus four opportunity labels. Hard constraints filter or cap; preferences only rank. Matches are stored per account and recomputed when the profile, a company or the six-hour window changes.
+  - 12.4: Discover → Startups with ten filters and a company detail panel (what they build, why you fit, gaps, openings, sponsorship, uncertainties, signals, next step, source links and checked dates). The screen loads as its own chunk so the job list isn't slowed.
+  - 12.5: Save and Dismiss; saved companies appear in My Jobs → Saved.
+  - 12.6: loading, empty (no profile, no matches), error and "source no longer available" states.
+  - Review fixes:
+    - Preferring remote no longer filters; only strict remote does.
+    - Region checks ignore not-authorised countries and return "unknown" for unplaceable places such as "Remote".
+    - Concurrent refreshes no longer collide.
+    - Industry keywords "players" and "delivery" removed.
+    - Added error messages for the Phase 11–12 codes.
+- Not used yet: languages, time-zone window and salary are collected but don't affect the score, because rules-only company data (S1) has no time zone, language or salary facts. Stage is rarely known for the same reason.
+- Verification:
+  - `npm test` 234/234; lint, typecheck, build and `check:secrets` pass.
+  - `test:browser` 65/65 (new: owner sees Startups with an honest empty state, a second account gets 403 from `/api/companies`, and the Startups screen passes the 320–1280 px audit in both themes).
+  - `test:workspace` 14/14, `test:filling` and `test:migration` pass.
+- Needs your review: the Startups placement in Discover's switch (12.4 asks for a screen-by-screen confirmation).
+- Carryover: release 1, then Phase 13.
+
+## 2026-11-30 — Autopilot stopped — release 1 needs you
+
+- Why I stopped: the run order puts release 1 before Phase 13, and I can't finish release 1. The new code needs production migrations `202611290001_catalog_facets` and `202611290002_saved_searches` before it's deployed, or Discover breaks. Running them (`scripts/migrate-hosted.mjs`) needs the hosted database settings, which only exist in `.env.hosted`. I'm not allowed to read or load `.env` files, and the tool permission check refused it. Deploying without the migrations would break a core path, so I didn't deploy. Production is unchanged: no rollback point was needed or recorded.
+- Branches waiting: `main` at `8e8abb0` (pushed, CI green); `phase-11-companies` and `phase-12-startup-matching` stacked on top, local only.
+- What I need from you (pick one):
+  1. **Run release 1 yourself**, in this order:
+     1. Note the current production deployment ID (Vercel) and the time, as the Neon point-in-time restore point.
+     2. With the hosted settings loaded, run `node scripts/migrate-hosted.mjs` (both migrations only add columns and tables).
+     3. Deploy `main` (`8e8abb0`) to production.
+     4. Run `scripts/backfill-catalog-facets.ts --execute` against production (it stops at 92% of the storage budget).
+     5. Run `scripts/smoke-hosted.mjs`.
+     6. Tell me the results and I'll record them.
+  2. **Or allow me to load `.env.hosted`** for those steps only. Say so in the prompt, and I'll do them, record the rollback point and roll back if a smoke check fails.
+- After release 1: autopilot continues with Phase 13 (contacts, outreach drafts with your own AI key, tracking, copy/export only), then release 2. Release 2 adds migrations `202611300001_companies` and `202611300002_startup_matching` (new tables only) and will need the same hosted access.
+- Still yours: 2.6, 8.3, 9.5, S6, and the Startups placement review.
+- To resume: run the autopilot prompt. Local tests need `npm run db:start`.
+
 ## Entry format for later sessions
 
 ```markdown

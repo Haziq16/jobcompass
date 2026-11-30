@@ -503,6 +503,36 @@ const appErrors = {
     "This application form isn't supported yet. Use the employer posting to apply yourself.",
   ),
   workspace_required: e("Sign in to open your workspace.", "sign_in"),
+  // Company database and Startups (Phases 11–12).
+  startups_unavailable: e("Startup discovery isn't open for this account yet."),
+  nothing_to_refresh: e(
+    "This company has no website on file, so there is nothing to check again.",
+  ),
+  unknown_job: e("That background task type isn't supported."),
+  robots_disallowed: e(
+    "This site asks automated tools not to read that page, so we skipped it.",
+  ),
+  source_unreachable: e(
+    "We couldn't reach that website. Check the address or try again later.",
+    "wait",
+  ),
+  provider_unavailable: e(
+    "This company source isn't available right now. Try again later.",
+    "wait",
+  ),
+  unsupported_content: e(
+    "That address isn't a web page we can read. Use the company's homepage.",
+    "edit_input",
+  ),
+  too_many_redirects: e(
+    "That address redirects too many times. Use the company's final homepage address.",
+    "edit_input",
+  ),
+  company_storage_full: e(
+    "The company database is at its storage limit, so no new companies can be added.",
+    "free_space",
+  ),
+  same_company: e("These are already the same company."),
 } satisfies Record<string, ErrorEntry>;
 
 export const errorCatalogue: Record<string, ErrorEntry> = {

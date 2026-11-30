@@ -32,6 +32,9 @@ const privateModels = new Set([
   "DocumentDraft",
   "ApplicationAttempt",
   "SavedSearch",
+  "StartupProfile",
+  "CompanyMatch",
+  "CompanyDecision",
 ]);
 function scopedData(data: unknown, id: string, singleton: boolean): unknown {
   if (Array.isArray(data))

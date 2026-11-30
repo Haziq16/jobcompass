@@ -95,7 +95,7 @@ export function pageTitle(pathname: string) {
   return { section: section?.label || "Workspace", page: null };
 }
 
-export type DiscoverView = "all" | "for-you" | "swipe";
+export type DiscoverView = "all" | "for-you" | "swipe" | "startups";
 
 /**
  * Reads the Discover view from the URL. List ("All jobs") is the default for
@@ -104,9 +104,11 @@ export type DiscoverView = "all" | "for-you" | "swipe";
 export function discoverView(
   params: URLSearchParams,
   matches: boolean,
+  startups = false,
 ): DiscoverView {
   const view = params.get("view");
   if (view === "swipe" && matches) return "swipe";
+  if (view === "startups" && startups) return "startups";
   if (view === "for-you" || params.get("forYou") === "true") return "for-you";
   return "all";
 }

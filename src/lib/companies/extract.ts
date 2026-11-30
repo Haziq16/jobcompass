@@ -1,5 +1,6 @@
 import { sponsorshipFacts } from "../job-facets";
 import { atsBoard } from "./domain";
+import { industriesIn } from "./taxonomy";
 
 export const EXTRACTOR = "company-rules";
 export const EXTRACTOR_VERSION = 1;
@@ -176,6 +177,18 @@ export function extractCompany(html: string, pageUrl: string): Extraction {
       confidence: 0.75,
     });
 
+  // Industries come from the company's own description only, so a footer or
+  // a job ad on the page can't tag it.
+  const stated = facts.find((f) => f.field === "description");
+  const tags = stated ? industriesIn(stated.value) : [];
+  if (tags.length)
+    add({
+      field: "industries",
+      value: tags.map((t) => t.industry).join(","),
+      basis: "inferred",
+      quote: tags.map((t) => t.quote).join(", "),
+      confidence: 0.6,
+    });
   const body = visibleText(html);
   const sponsorship = sponsorshipFacts(body);
   if (sponsorship.sponsorship !== "unknown" && sponsorship.evidence)

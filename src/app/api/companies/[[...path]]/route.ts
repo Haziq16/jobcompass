@@ -8,7 +8,18 @@ import { workspaceId } from "@/lib/workspace-context";
 import { canUseStartups } from "@/lib/startup-access";
 import { canonicalDomain } from "@/lib/companies/domain";
 import { enqueue, refreshKey, runJobs, submitKey } from "@/lib/companies/jobs";
-import { companyDetail } from "@/lib/companies/read";
+import { timed, timedJson } from "@/lib/request-context";
+import {
+  decideCompany,
+  savedStartups,
+  startupDetail,
+  startupFilters,
+  startupList,
+} from "@/lib/companies/startups";
+import {
+  saveStartupProfile,
+  startupProfile,
+} from "@/lib/companies/startup-profile";
 import { authDb } from "@/lib/db";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,11 +47,40 @@ function handler(req: Request, context: Context) {
     if (!canUseStartups(session?.user))
       throw new AppError("startups_unavailable", 403);
     const path = (await context.params).path || [];
-    if (req.method === "GET" && path[0] && !path[1]) {
-      const company = await companyDetail(path[0]);
-      if (!company) throw new AppError("not_found", 404);
-      return Response.json(company);
+    if (req.method === "GET" && !path[0]) {
+      const params = Object.fromEntries(new URL(req.url).searchParams);
+      return timedJson(
+        await timed("db", () => startupList(startupFilters.parse(params))),
+      );
     }
+    if (req.method === "GET" && path[0] === "profile")
+      return Response.json(await startupProfile());
+    if (req.method === "GET" && path[0] === "saved")
+      return Response.json(await savedStartups());
+    if (req.method === "POST" && path[0] === "profile") {
+      const data = z
+        .object({
+          values: z.unknown(),
+          expectedRevision: z.number().int().min(0),
+        })
+        .strict()
+        .parse(await readJson(req));
+      return Response.json(
+        await saveStartupProfile(data.values, data.expectedRevision),
+      );
+    }
+    if (req.method === "POST" && path[0] === "decision") {
+      const data = z
+        .object({
+          companyId: z.string().min(1).max(64),
+          state: z.enum(["saved", "dismissed"]).nullable(),
+        })
+        .strict()
+        .parse(await readJson(req));
+      return Response.json(await decideCompany(data.companyId, data.state));
+    }
+    if (req.method === "GET" && path[0] && path[0] !== "jobs" && !path[1])
+      return Response.json(await startupDetail(path[0]));
     if (req.method === "GET" && path[0] === "jobs" && path[1]) {
       const job = await authDb.backgroundJob.findFirst({
         // Status only; a shared submission may have been queued by someone else.

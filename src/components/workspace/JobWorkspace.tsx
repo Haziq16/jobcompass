@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { api, useResource } from "./client";
-import { useMatchAccess } from "./MatchAccess";
+import { useMatchAccess, useStartupAccess } from "./MatchAccess";
 import LoadState from "./LoadState";
 import MyJobActions from "./MyJobActions";
 import MatchPreferences from "./MatchPreferences";
@@ -54,6 +54,7 @@ export default function JobWorkspace() {
   const router = useRouter(),
     params = useSearchParams();
   const matches = useMatchAccess();
+  const startups = useStartupAccess();
   const rawTab = params.get("tab") || (matches ? "matching" : "saved");
   const tab = legacyTabs[rawTab] ? "applications" : rawTab;
   const stage = legacyTabs[rawTab] || params.get("stage") || "";
@@ -276,6 +277,7 @@ export default function JobWorkspace() {
           {notice}
         </p>
       )}
+      {tab === "saved" && startups && <SavedStartups />}
       {data && tab === "matching" && !data.settings?.preferences && (
         <section className="job-workspace-empty">
           <h2>
@@ -531,5 +533,36 @@ export default function JobWorkspace() {
         </>
       )}
     </div>
+  );
+}
+
+/** Companies saved from Discover → Startups (12.5). */
+function SavedStartups() {
+  const saved = useResource<
+    {
+      id: string;
+      name: string;
+      headquarters: string | null;
+      kindLabel: string | null;
+    }[]
+  >("companies/saved");
+  if (!saved.data?.length) return null;
+  return (
+    <section
+      className="job-workspace-saved-startups"
+      aria-label="Saved startups"
+    >
+      <h2>Saved startups</h2>
+      <ul>
+        {saved.data.map((c) => (
+          <li key={c.id}>
+            <Link href="/discover?view=startups">{c.name}</Link>
+            <span className="muted">
+              {[c.kindLabel, c.headquarters].filter(Boolean).join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

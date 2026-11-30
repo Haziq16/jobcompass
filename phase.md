@@ -503,23 +503,23 @@ Full requirements from the owner: [docs/startup-discovery-brief.md](docs/startup
 
 **Goal.** A user can say "find startups where my background would be useful" and get an honest, explained, filterable list.
 
-- [ ] **12.1 Understand the user.**
+- [x] **12.1 Understand the user.**
   - Reuse Profile, CV extraction, `MatchPreferences` and confirmed `CandidateProfile` facts.
   - Add what's missing: LinkedIn, portfolio and GitHub links, preferred industries, startup stages, languages, time-zone window, industries to exclude.
   - Extracted values need user confirmation. Nothing is required before showing useful results.
   - Opened to all accounts per S4.
-- [ ] **12.2 Explainable matching.**
+- [x] **12.2 Explainable matching.**
   - A deterministic score per company: role/function, skills overlap, seniority vs vacancy levels, transferable experience, industry and stage preferences, location, remote eligibility and hiring regions, time zone, work authorisation/sponsorship, salary when known, signal recency, evidence freshness.
   - **Hard constraints filter or cap; preferences only rank.** Remote-only users don't get onsite-only companies as strong matches. Europe-only remote isn't offered as available to someone outside Europe. Unknown sponsorship shows as "sponsorship unknown".
   - Results are stored privately per user (`CompanyMatch`), recomputed on profile change or company refresh.
   - No embeddings unless measured to help. Never shown as a probability of an offer.
-- [ ] **12.3 Four opportunity types, always labelled:** verified relevant vacancy · verified vacancy, partial fit · recent hiring signal · relevant company, no confirmed opening. Filter for "confirmed vacancies only" or broader discovery.
-- [ ] **12.4 Screen.**
+- [x] **12.3 Four opportunity types, always labelled:** verified relevant vacancy · verified vacancy, partial fit · recent hiring signal · relevant company, no confirmed opening. Filter for "confirmed vacancies only" or broader discovery.
+- [x] **12.4 Screen.**
   - Default placement: a **Startups** view in Discover's switch (All jobs · For you · Swipe · Startups). Confirm in a screen-by-screen review first.
   - Filters: function, industry, stage, location, workplace, hiring status, seniority, sponsorship status, recent activity, match strength.
   - Company detail answers: what they build, why you might fit (with evidence), gaps, whether there's an actual opening, whether they can hire someone in your situation, what's uncertain, and the next step. Source links and last-checked dates throughout.
-- [ ] **12.5 Save and dismiss** (private `CompanyDecision`). Saved companies appear in My Jobs.
-- [ ] **12.6 States:** loading, empty (no profile yet / no matches), error, source unavailable. Demo data only in fixtures, clearly labelled.
+- [x] **12.5 Save and dismiss** (private `CompanyDecision`). Saved companies appear in My Jobs.
+- [x] **12.6 States:** loading, empty (no profile yet / no matches), error, source unavailable. Demo data only in fixtures, clearly labelled.
 
 **Done when** the journey passes with two accounts: create profile → discover → understand matches → filter → inspect evidence → save. The hard-constraint cases above have tests. Explanations only cite stored facts. One user can't read another's matches or decisions by changing an ID.
 

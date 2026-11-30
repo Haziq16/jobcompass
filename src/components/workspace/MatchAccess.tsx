@@ -13,3 +13,17 @@ export function MatchAccess({
 export function useMatchAccess() {
   return useContext(Context);
 }
+const Startups = createContext(false);
+/** S4: startup discovery is owner-only until opened (server decides). */
+export function StartupAccess({
+  enabled,
+  children,
+}: {
+  enabled: boolean;
+  children: ReactNode;
+}) {
+  return <Startups.Provider value={enabled}>{children}</Startups.Provider>;
+}
+export function useStartupAccess() {
+  return useContext(Startups);
+}

@@ -57,6 +57,7 @@ const allTests = [
   "tests/my-jobs.test.ts",
   "tests/ats.test.ts",
   "tests/companies.test.ts",
+  "tests/startups.test.ts",
 ];
 execFileSync(
   process.execPath,

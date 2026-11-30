@@ -77,6 +77,12 @@ test("Discover defaults to the list and keeps old view links working", () => {
   assert.equal(view("view=swipe"), "swipe");
   // Accounts without the swipe preview get the list instead of a dead end.
   assert.equal(view("view=swipe", false), "all");
+  // Startups is owner-only; others fall back to the list.
+  assert.equal(view("view=startups"), "all");
+  assert.equal(
+    discoverView(new URLSearchParams("view=startups"), true, true),
+    "startups",
+  );
 });
 
 test("switching views keeps the search words and drops view-only state", () => {

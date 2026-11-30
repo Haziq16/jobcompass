@@ -9,6 +9,7 @@ import "./application-fill.css";
 import "./ai-studio.css";
 import "./job-workspace.css";
 import "./verdict.css";
+import "./startups.css";
 export const metadata: Metadata = {
   title: "JobCompass — Your next chapter",
   description:

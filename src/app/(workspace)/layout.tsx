@@ -7,7 +7,8 @@ import NoAccess from "@/components/NoAccess";
 import { canUsePersonalAi } from "@/lib/ai-access";
 import { PersonalAiContext } from "@/components/workspace/PersonalAiContext";
 import { canUseMatches } from "@/lib/match-access";
-import { MatchAccess } from "@/components/workspace/MatchAccess";
+import { MatchAccess, StartupAccess } from "@/components/workspace/MatchAccess";
+import { canUseStartups } from "@/lib/startup-access";
 export const dynamic = "force-dynamic";
 export default async function Layout({
   children,
@@ -27,9 +28,11 @@ export default async function Layout({
   return (
     <PersonalAiContext enabled={canUsePersonalAi(session?.user)}>
       <MatchAccess enabled={canUseMatches(session?.user)}>
-        <Shell hosted={hosted} name={session?.user.name}>
-          {children}
-        </Shell>
+        <StartupAccess enabled={canUseStartups(session?.user)}>
+          <Shell hosted={hosted} name={session?.user.name}>
+            {children}
+          </Shell>
+        </StartupAccess>
       </MatchAccess>
     </PersonalAiContext>
   );

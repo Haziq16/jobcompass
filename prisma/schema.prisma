@@ -777,3 +777,34 @@ model BackgroundJob {
   @@index([status, nextRunAt])
   @@index([requester, createdAt])
 }
+
+// Phase 12: private startup discovery data, scoped per account.
+model StartupProfile {
+  workspaceId String   @id
+  values      Json
+  revision    Int      @default(1)
+  updatedAt   DateTime @updatedAt
+}
+
+model CompanyMatch {
+  workspaceId String
+  companyId   String
+  score       Int
+  kind        String
+  details     Json
+  inputHash   String
+  computedAt  DateTime @default(now())
+
+  @@id([workspaceId, companyId])
+  @@index([workspaceId, score])
+}
+
+model CompanyDecision {
+  workspaceId String
+  companyId   String
+  state       String
+  updatedAt   DateTime @updatedAt
+
+  @@id([workspaceId, companyId])
+  @@index([workspaceId, state])
+}

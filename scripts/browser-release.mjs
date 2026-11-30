@@ -1254,6 +1254,10 @@ try {
     origin + "/api/matches/settings",
   );
   assert.equal(otherPreferences.status(), 403);
+  assert.equal(
+    (await second.request.get(origin + "/api/companies")).status(),
+    403,
+  );
   check(
     "A second signed-in account cannot see matching preferences or the first account's queue",
   );
@@ -2109,6 +2113,21 @@ try {
   await page.goto(origin + "/");
   await page.waitForURL("**/discover");
   check("Signed-in / goes to Discover");
+  await page.goto(origin + "/discover?view=startups");
+  await page
+    .getByRole("link", { name: "Startups", exact: true })
+    .and(page.locator("[aria-current=page]"))
+    .waitFor();
+  await page.getByText("Your startup profile", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "Save startup profile", exact: true })
+    .waitFor();
+  await page
+    .getByText(/No companies match these filters|Add job titles or skills/)
+    .waitFor();
+  check(
+    "The owner sees Discover → Startups with its profile and an honest empty state",
+  );
   if (
     await page
       .getByRole("button", { name: "Open navigation", exact: true })
@@ -2191,6 +2210,7 @@ try {
   const auditRoutes = [
     "/discover",
     "/discover?view=for-you",
+    "/discover?view=startups",
     "/my-jobs?tab=saved",
     "/my-jobs?tab=applications",
     "/profile",
