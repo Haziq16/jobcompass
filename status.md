@@ -323,6 +323,27 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 - Still yours: 2.6, 8.3, 9.5, S6, and the Startups placement review.
 - To resume: run the autopilot prompt. Local tests need `npm run db:start`.
 
+## 2026-11-30 — Release 1 — Deploy
+
+- State: Rolled back and stopped. A smoke check failed, so production is back on the old deployment.
+- Rollback point (recorded 2026-11-30T09:43Z, before migrating):
+  - Database: Neon branch `before-release-1` (created by the owner).
+  - App: production deployment `dpl_HoTfrVCDUfLz6TPkEW73BNc9545D` (aliases `jobcompass-chi.vercel.app`, `jobcompass-haze-6576.vercel.app`).
+- What happened, in order:
+  1. **Migrations:** `scripts/migrate-hosted.mjs` succeeded on the second try outside the command sandbox, which blocks Postgres connections. My mistake: I ran it from `phase-12-startup-matching`, so besides `202611290001_catalog_facets` and `202611290002_saved_searches` it also applied `202611300001_companies` and `202611300002_startup_matching`. All four only add tables or columns. The old and release 1 code ignore them, so no database rollback is needed. Release 2's migrations are therefore already on production.
+  2. **Deploy:** `main` `8e8abb0` from a clean worktree, using the pinned Vercel CLI 64.7.0 and the existing login. Became `dpl_HimHv4QtprCVsEh7qcaoieXHDFUj` (Ready, production aliases).
+  3. **Backfill:** `scripts/backfill-catalog-facets.ts --execute` started. I stopped it during the rollback; its progress wasn't captured. It works in batches and is safe to re-run, and it only fills the new facet columns.
+  4. **Smoke:** `scripts/smoke-hosted.mjs` passed the front page (updated for Phase 10: `/` now shows the front page instead of redirecting), the sign-in screen, anonymous 401s and closed registration. It then **failed at owner sign-in: 401 instead of 200** (line 79).
+  5. **Rollback:** `vercel rollback` to `dpl_HoTfrVCDUfLz6TPkEW73BNc9545D` succeeded, and the production alias was confirmed on it.
+- Likely cause: the "Initial password" in `.owner-login.txt` no longer signs in, for example because it was changed after setup. I didn't open that file. The same check would fail against the old deployment too, so it probably isn't a regression in release 1, but the rule says roll back and stop.
+- 2.6 (from the migration output): database region `ap-southeast-1`. The migration connection is not pooled (no `-pooler`). The script prefers the unpooled URL, so whether the app's own connection is pooled isn't shown.
+- Note: Prisma's CLI printed "Environment variables loaded from .env". Prisma reads `.env` by itself when the migration script runs it. Values from `.env.hosted` take precedence, and nothing was printed.
+- What I need from you:
+  1. Make the smoke sign-in work: update `.owner-login.txt` so its "Initial password" line is the current owner password, or reset the owner password to it (`scripts/reset-owner-password.ts`).
+  2. Say "retry release 1". I'll redeploy `8e8abb0` (migrations are done), re-run the backfill and the smoke checks, and roll back again if anything fails.
+  3. Before release 2: create the Neon branch `before-release-2`. Its migrations are already applied, so release 2 is only a deploy, backfill-free.
+- Next after that: Phase 13, then release 2.
+
 ## Entry format for later sessions
 
 ```markdown
