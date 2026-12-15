@@ -481,6 +481,24 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
 
   - Checks: the 231 jobs that user data refers to had the same count and md5 before and after. None of the other 49 tables changed.
   - Connection note: from this network, Prisma's first connect to Neon sometimes fails ("can't reach"), so the script retries a read-only `SELECT 1` up to 5 times before doing anything.
+- Release (2026-12-15):
+  - Rollback point: `dpl_BY88E1aHQgxhYVrCd2vE8gXKdb35`. Database: the backup above. No migration.
+  - Steps:
+    1. CI run 49568103401 passed on `b0566dd`, with `check:secrets`, lint and build passing.
+    2. Deployed `main` `b0566dd` from a clean worktree as `dpl_3jZ7p4nj25yUk1YDZFs5LEsEk5LD`, which now serves `jobcompass-haze-6576.vercel.app`.
+    3. `smoke-hosted.mjs` passed. The local-only script has an optional `SMOKE_STARTUPS=true` check of the owner's Startups list.
+    4. Triggered one catalogue run (49571141162, success). Companies `seeded: 200`, the first non-zero result since release 2. Expansion still reports `capacity_paused`, as expected at the new job cap.
+  - Startups for the owner: 68 matches from 200 companies, with no storage-full notice.
+  - Final sizes (read-only):
+
+    | | Size |
+    |---|---|
+    | Database file | 407.7 MB |
+    | CatalogJob | 388.9 MB (49,822 rows, 49,043 active) |
+    | Company tables | 0.5 MB, 200 companies |
+
+    The catalogue run's job updates added about 11 MB, which puts the file above the 404 MB job budget, so job inserts pause, but still below the 414 MB company stop.
+- Watch: if routine job updates keep growing the file toward 414 MB, company writes stop again. The startups empty state and the cron's `paused: "company_storage_full"` will show it. The fix then is another compaction run, or a larger budget.
 
 ## Entry format for later sessions
 
