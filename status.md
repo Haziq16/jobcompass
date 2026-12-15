@@ -451,6 +451,37 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
      About 200 companies need roughly 0.3 MB.
   2. **Deploy:** these changes are on `main` but not live. Say "deploy" and I'll follow the usual release steps; no migration is needed.
 
+## 2026-12-15 — Follow-up — Company storage reserve and catalogue compaction
+
+- Owner decision: reserve a slice for companies below the S2 line. The S2 92% rule is unchanged.
+- Code:
+  - `catalogBudget()`: the catalogue's own budget is 92% × budget − `COMPANY_STORAGE_RESERVE_MB` (default 10). At 450 MB that's 404 MB, leaving the companies 404–414 MB.
+  - The job cap now comes from the measured ~8 KB per job (CatalogJob with its TOAST and indexes), not 7 KB. At 450 MB that's 49,676 jobs.
+  - Catalogue file-room and expansion admission checks use the catalogue budget.
+  - Tests:
+    - the reserve sits below the 92% line;
+    - a catalogue over its cap trims its oldest unreferenced jobs, keeps the referenced ones, and company writes are then allowed.
+- Why a one-time compaction was needed: deleting jobs doesn't shrink the database file, and the S2 check measures the file.
+- Production compaction (`scripts/compact-catalog.ts`, run 2026-12-15 14:47–14:49Z):
+  - Backup first: `.release-backup/prod-2026-12-15.ndjson.gz` (gitignored), 105,816,776 bytes, SHA-256 `8e9c95ed979e8712a246f99037bb3edb0d1f5d40d76f0357eaceac88845639e8`. One snapshot of 50 tables, with a manifest of counts and md5s. Restoring it locally reproduced every table exactly.
+  - Rehearsed twice on that restore. The first version also rewrote TOAST values; that made TOAST grow (187 → 192 MB), because Postgres appends rewritten values at the end of the file and never reuses single-chunk holes. The step was dropped.
+  - Final steps:
+    - retention prune to the new cap: 325 retired jobs and 5,409 global overflow; batches of 500, `lock_timeout` 5s, `statement_timeout` 30s;
+    - VACUUM;
+    - `REINDEX CONCURRENTLY` on all 8 indexes.
+  - Results:
+
+    | | Before | After |
+    |---|---|---|
+    | Database file | 443 MB | 397 MB |
+    | CatalogJob | 424.2 MB | 378.1 MB |
+    | Indexes | 125.7 MB | 79.5 MB |
+    | Jobs | 55,556 | 49,822 |
+    | Company tables | 0.2 MB | 0.2 MB |
+
+  - Checks: the 231 jobs that user data refers to had the same count and md5 before and after. None of the other 49 tables changed.
+  - Connection note: from this network, Prisma's first connect to Neon sometimes fails ("can't reach"), so the script retries a read-only `SELECT 1` up to 5 times before doing anything.
+
 ## Entry format for later sessions
 
 ```markdown

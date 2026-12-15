@@ -13,9 +13,9 @@ import { authDb } from "./db";
  */
 
 const MB = 1024 * 1024;
-// Measured on production data: about 5.3 KB per job with the compact layout.
-// 7 KB leaves room for dead rows between vacuums.
-const PLANNED_BYTES_PER_JOB = 7000;
+// Measured on production 2026-12-15: CatalogJob with its TOAST and indexes
+// (the search index is most of it) is about 8 KB per job.
+const BYTES_PER_JOB = 8000;
 // User data, boards and indexes outside CatalogJob.
 const RESERVED_MB = 25;
 export const STALE_FEED_DAYS = 14;
@@ -32,11 +32,16 @@ export function catalogBudget() {
     32,
     750,
   );
+  // S2 stops company writes at 92% of the budget. The catalogue stops below
+  // that line by the company reserve, so companies always have room.
+  const catalogueMb =
+    budgetMb * 0.92 - (envNumber("COMPANY_STORAGE_RESERVE_MB") ?? 10);
   const derivedJobs = Math.floor(
-    (Math.max(0, budgetMb - RESERVED_MB) * MB) / PLANNED_BYTES_PER_JOB,
+    (Math.max(0, catalogueMb - RESERVED_MB) * MB) / BYTES_PER_JOB,
   );
   return {
     budgetBytes: budgetMb * MB,
+    catalogueBytes: Math.max(0, catalogueMb) * MB,
     maxJobs: clamp(envNumber("CATALOG_MAX_JOBS") ?? derivedJobs, 0, 1_000_000),
     perBoardCap: clamp(
       envNumber("CATALOG_MAX_JOBS_PER_BOARD") ?? 500,
@@ -57,7 +62,8 @@ export async function catalogCapacity() {
   // Over the file budget, refill only while well below the job cap: deleted
   // rows leave reusable space, so the file does not need to grow.
   const fileRoom =
-    usedBytes + 8 * MB < budget.budgetBytes || active < budget.maxJobs * 0.85;
+    usedBytes + 8 * MB < budget.catalogueBytes ||
+    active < budget.maxJobs * 0.85;
   return {
     ...budget,
     usedBytes,
@@ -67,7 +73,7 @@ export async function catalogCapacity() {
 }
 
 // A catalogue job is protected while any user-owned row points at it.
-const unreferenced = Prisma.sql`
+export const unreferenced = Prisma.sql`
   NOT EXISTS (SELECT 1 FROM "MatchDecision" d WHERE d."catalogId" = j.id OR d."providerId" = j."providerId")
   AND NOT EXISTS (SELECT 1 FROM "ApplicationAnswer" a WHERE a."catalogId" = j.id)
   AND NOT EXISTS (SELECT 1 FROM "ApplicationQuestion" q WHERE q."catalogId" = j.id)

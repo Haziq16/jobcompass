@@ -17,6 +17,7 @@ import {
   referencedCatalogIds,
 } from "../src/lib/catalog-retention";
 import { errorCode, isStorageFull } from "../src/lib/db-errors";
+import { assertCompanyRoom, companyCapacity } from "../src/lib/companies/store";
 import { apiError } from "../src/lib/http";
 
 if (
@@ -61,6 +62,7 @@ const envNames = [
   "CATALOG_DATABASE_BUDGET_MB",
   "CATALOG_MAX_JOBS",
   "CATALOG_MAX_JOBS_PER_BOARD",
+  "COMPANY_STORAGE_RESERVE_MB",
 ];
 const saved = Object.fromEntries(envNames.map((n) => [n, process.env[n]]));
 beforeEach(async () => {
@@ -298,10 +300,46 @@ test("the budget derives a job cap from CATALOG_DATABASE_BUDGET_MB", () => {
   process.env.CATALOG_DATABASE_BUDGET_MB = "450";
   const budget = catalogBudget();
   assert.equal(budget.budgetBytes, 450 * 1024 * 1024);
-  assert.ok(budget.maxJobs > 60_000 && budget.maxJobs < 70_000);
+  assert.ok(budget.maxJobs > 45_000 && budget.maxJobs < 55_000);
   assert.equal(budget.perBoardCap, 500);
   process.env.CATALOG_DATABASE_BUDGET_MB = "5000";
   assert.equal(catalogBudget().budgetBytes, 750 * 1024 * 1024);
+});
+
+test("the catalogue stops below the S2 92% line by the company reserve", () => {
+  const MB = 1024 * 1024;
+  process.env.CATALOG_DATABASE_BUDGET_MB = "450";
+  const budget = catalogBudget();
+  assert.equal(budget.catalogueBytes, (450 * 0.92 - 10) * MB);
+  // A full catalogue plus other data still leaves the reserve under 92%.
+  assert.ok(budget.maxJobs * 8000 + 25 * MB <= budget.catalogueBytes);
+  process.env.COMPANY_STORAGE_RESERVE_MB = "20";
+  assert.equal(catalogBudget().catalogueBytes, (450 * 0.92 - 20) * MB);
+});
+
+test("a catalogue over its job cap trims the oldest unreferenced jobs, then companies can be stored", async () => {
+  const MB = 1024 * 1024;
+  process.env.CATALOG_DATABASE_BUDGET_MB = "450";
+  // Pick the reserve so the derived job cap is exactly 10.
+  process.env.COMPANY_STORAGE_RESERVE_MB = String(
+    450 * 0.92 - 25 - (10.5 * 8000) / MB,
+  );
+  assert.equal(catalogBudget().maxJobs, 10);
+  const all = jobs(16);
+  await publishCatalogBoard(board.id, all);
+  await queue(all[0]); // oldest, but a user refers to it
+  const before = await userCounts();
+  const pruned = await pruneCatalog();
+  assert.equal(pruned.globalOverflow, 6);
+  const kept = await activeIds();
+  assert.equal(kept.length, 10);
+  assert.ok(kept.includes(all[0].id));
+  for (const gone of all.slice(1, 7)) assert.ok(!kept.includes(gone.id));
+  assert.deepEqual(await userCounts(), before);
+  const room = await companyCapacity();
+  assert.ok(room.databaseBytes < catalogBudget().budgetBytes * 0.92);
+  assert.equal(room.writesAllowed, true);
+  await assertCompanyRoom();
 });
 
 test("storage-full errors get their own code and only codes are logged", async () => {

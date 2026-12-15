@@ -149,7 +149,7 @@ export async function expandCatalog(
               const capacity = await catalogCapacity();
               if (
                 !capacity.insertsAllowed ||
-                capacity.usedBytes + reserve > capacity.budgetBytes
+                capacity.usedBytes + reserve > capacity.catalogueBytes
               ) {
                 deferred++;
                 await authDb.catalogBoard.update({
