@@ -378,6 +378,19 @@ test("company storage has a hard cap", async () => {
     upsertCompany({ name: "Too Much", domain: "toomuch.com" }),
     (e: AppError) => e.code === "company_storage_full",
   );
+  // The cron tick says why nothing was seeded instead of a silent 0.
+  await authDb.catalogBoard.create({
+    data: {
+      id: "greenhouse:full",
+      platform: "greenhouse",
+      token: "full",
+      name: "Full Co",
+      jobCount: 1,
+    },
+  });
+  const tick = await companyTick();
+  assert.equal(tick.seeded, 0);
+  assert.equal(tick.paused, "company_storage_full");
 });
 
 test("startup features stay owner-only until opened", () => {

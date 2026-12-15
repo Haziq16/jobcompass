@@ -38,6 +38,7 @@ type List = {
   page: number;
   pageSize: number;
   rows: Row[];
+  storageFull: boolean;
 };
 type Detail = {
   company: {
@@ -207,7 +208,7 @@ export default function StartupDiscovery() {
           <input
             value={filters.q || ""}
             onChange={(e) => set("q", e.target.value)}
-            placeholder="Company or what they build"
+            placeholder="Company or product"
           />
         </label>
         <label className="filter-field">
@@ -271,6 +272,11 @@ export default function StartupDiscovery() {
                   Add job titles or skills in{" "}
                   <Link href="/profile">Profile</Link> so we can match companies
                   to your background.
+                </p>
+              ) : data?.storageFull ? (
+                <p className="job-workspace-empty">
+                  The company database is at its storage limit, so no new
+                  companies can be added yet. Existing job search is unaffected.
                 </p>
               ) : (
                 <p className="job-workspace-empty">

@@ -3,6 +3,7 @@ import { db } from "../db";
 import { AppError } from "../contracts";
 import { workspaceId } from "../workspace-context";
 import { companyDetail } from "./read";
+import { companyCapacity } from "./store";
 import {
   candidateCompanies,
   kindLabels,
@@ -116,6 +117,9 @@ export async function startupList(filters: StartupFilters) {
   );
   return {
     total: rows.length,
+    // Only checked when empty: says why, instead of "no matches", when the
+    // S2 storage stop means no companies could be added.
+    storageFull: rows.length ? false : !(await companyCapacity()).writesAllowed,
     counts,
     page: filters.page,
     pageSize: PAGE,

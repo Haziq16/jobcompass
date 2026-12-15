@@ -181,6 +181,7 @@ export async function runJobs(
 /** One cron tick: seed a batch of catalogue employers, then run due jobs. */
 export async function companyTick(deps?: FetchDeps) {
   let seeded = 0;
+  let paused: string | undefined;
   const seed = companyProviders.find((p) => p.id === "catalog");
   try {
     seeded = (await seed?.discover?.(200)) || 0;
@@ -188,6 +189,11 @@ export async function companyTick(deps?: FetchDeps) {
   } catch (e) {
     await recordProviderOutcome("catalog", e);
     if (!(e instanceof AppError && e.code === "company_storage_full")) throw e;
+    paused = e.code;
   }
-  return { seeded, ...(await runJobs({ deps })) };
+  return {
+    seeded,
+    ...(paused ? { paused } : {}),
+    ...(await runJobs({ deps })),
+  };
 }

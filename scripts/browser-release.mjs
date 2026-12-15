@@ -39,7 +39,9 @@ async function unexpectedPolicyReports() {
   }
   return unexpected;
 }
-const origin = "http://127.0.0.1:3000";
+// BROWSER_CHECK_PORT lets the suite run beside another local app on 3000.
+const port = Number(process.env.BROWSER_CHECK_PORT) || 3000;
+const origin = `http://127.0.0.1:${port}`;
 // Fixture-only visual artifacts: inline the actual loaded CSS so design tools
 // can inspect responsive layouts without a session or a running test server.
 async function designSnapshot(page, name) {
@@ -70,7 +72,7 @@ if (!["localhost", "127.0.0.1"].includes(source.hostname))
 await new Promise((resolve, reject) => {
   const probe = createServer();
   probe.on("error", reject);
-  probe.listen(3000, "127.0.0.1", () => probe.close(resolve));
+  probe.listen(port, "127.0.0.1", () => probe.close(resolve));
 });
 const adminUrl = new URL(source);
 adminUrl.pathname = "/postgres";
@@ -246,6 +248,8 @@ const server = spawn(
     "start",
     "--hostname",
     "127.0.0.1",
+    "--port",
+    String(port),
   ],
   { env, stdio: ["ignore", "pipe", "pipe"] },
 );

@@ -433,6 +433,24 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
   - `scripts/smoke-hosted.mjs` is git-ignored. Its local changes (front-page check, credential trim, `SMOKE_OWNER_PASSWORD` override) exist only on this machine.
 - Autopilot stopped: everything that can be finished without you is done.
 
+## 2026-12-15 — Follow-up — Why Startups is empty in production
+
+- State: Code done, pushed, **not deployed**.
+- Finding: since release 2, every catalog run ends its companies step with `seeded: 0`, and catalogue expansion reports `capacity_paused`. The database is at its storage budget, so the S2 rule (company data never grows past 92% of the budget) blocks every company write. Production Startups stays empty until there's room.
+- Work:
+  - The cron tick now returns `paused: "company_storage_full"` instead of a silent 0.
+  - Startups shows "The company database is at its storage limit…" instead of "No companies match" when this is the cause.
+  - Search placeholder shortened to "Company or product".
+  - `scripts/browser-release.mjs` accepts `BROWSER_CHECK_PORT` (default 3000).
+- Verification: `npm test` 238/238 (the storage-cap test now checks the tick reports the pause), lint, typecheck, build, `check:secrets`, and `test:browser` 65/65 on port 3107.
+- Needs you:
+  1. **Room for companies** (S2 is your decision). Options:
+     - lower `CATALOG_DATABASE_BUDGET_MB` or `CATALOG_MAX_JOBS` so the catalogue leaves headroom below 92%;
+     - raise the database plan (paid);
+     - or allow companies a reserved few MB past the stop.
+     About 200 companies need roughly 0.3 MB.
+  2. **Deploy:** these changes are on `main` but not live. Say "deploy" and I'll follow the usual release steps; no migration is needed.
+
 ## Entry format for later sessions
 
 ```markdown
