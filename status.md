@@ -500,6 +500,36 @@ Use this append-only log with [phase.md](phase.md). Read the latest entry when s
     The catalogue run's job updates added about 11 MB, which puts the file above the 404 MB job budget, so job inserts pause, but still below the 414 MB company stop.
 - Watch: if routine job updates keep growing the file toward 414 MB, company writes stop again. The startups empty state and the cron's `paused: "company_storage_full"` will show it. The fix then is another compaction run, or a larger budget.
 
+## 2026-12-15 — Follow-up — Catalogue runs no longer grow the search index
+
+- Finding (read-only on production): the ~11 MB from one run with no new jobs was all in the full-text GIN index (about 70 → 80.3 MB). Heap and TOAST didn't change. Of 918 row writes in the 3 hours around that run:
+  - 633 were **closures** (`active` set to false). `active` is in 4 B-tree indexes, so each closure was a non-HOT update and added a full set of search-index entries, for rows that `pruneCatalog` deleted minutes later in the same run.
+  - 285 were genuine content changes. The upsert already skipped unchanged rows (hash and version guards), and the hash covers only the parsed job content.
+- Fix (`680ec3d`):
+  - Closed jobs that nothing refers to are deleted at publish time, using the same reference checks as retention. Referenced ones are still marked inactive.
+  - The upsert keeps the stored `description` and `location` when they're unchanged. Reassigning an equal value would rewrite its TOAST copy and block a HOT update.
+  - The frequently updated columns (`lastChangedAt`, the facet and skill hashes) stay unindexed.
+- Tests:
+  - closure deletes unreferenced jobs and keeps referenced ones inactive;
+  - a republish rewrites no unchanged row (same `xmin`);
+  - a change elsewhere keeps the same TOAST chunk.
+- Checks:
+  - unit tests 242/242;
+  - lint, `check:secrets` and build pass;
+  - browser suite 65/65 (the first run hit a `TimeoutError`; the rerun passed);
+  - CI run 49584233841 passed.
+- Release: rollback point `dpl_3jZ7p4nj25yUk1YDZFs5LEsEk5LD`. Deployed `680ec3d` as `dpl_4Jr4wm5J4CHv5Exp4NVtHivXbfsC`. Smoke passed, and the owner's Startups list shows 68 matches.
+- Baseline before the next runs (16:07Z):
+
+  | | Size |
+  |---|---|
+  | Database file | 407.9 MB |
+  | TOAST | 237.2 MB |
+  | Search index | 80.3 MB |
+  | Heap | 55.7 MB |
+
+- Note: the safety check blocked triggering catalogue runs from this session, so the three-run measurement waits for scheduled runs (about two a day).
+
 ## Entry format for later sessions
 
 ```markdown
