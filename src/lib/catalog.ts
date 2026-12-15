@@ -13,6 +13,7 @@ import {
   catalogBudget,
   catalogCapacity,
   pruneCatalog,
+  unreferenced,
   referencedCatalogIds,
 } from "./catalog-retention";
 import { errorCode, isStorageFull } from "./db-errors";
@@ -137,9 +138,11 @@ export async function publishCatalogBoard(
           "experienceLevel" text,"yearsMin" int,"yearsMax" int,workplace text,"remoteRegion" text,"salaryMin" float8,"salaryMax" float8,
           "salaryCurrency" text,"salaryPeriod" text,sponsorship text,"sponsorshipEvidence" text,languages text[],education text,"jobFunction" text,"facetsVersion" int
         ) ON CONFLICT ("id") DO UPDATE SET
-          "title"=EXCLUDED."title","employer"=EXCLUDED."employer","location"=EXCLUDED."location",
+          -- Unchanged long text keeps its stored copy: reassigning an equal
+          -- value still rewrites its TOAST chunks and rules out a HOT update.
+          "title"=EXCLUDED."title","employer"=EXCLUDED."employer","location"=CASE WHEN "CatalogJob"."location" IS DISTINCT FROM EXCLUDED."location" THEN EXCLUDED."location" ELSE "CatalogJob"."location" END,
           "country"=EXCLUDED."country","remote"=EXCLUDED."remote","employmentType"=EXCLUDED."employmentType",
-          "department"=EXCLUDED."department","description"=EXCLUDED."description","salaryText"=EXCLUDED."salaryText",
+          "department"=EXCLUDED."department","description"=CASE WHEN "CatalogJob"."description" IS DISTINCT FROM EXCLUDED."description" THEN EXCLUDED."description" ELSE "CatalogJob"."description" END,"salaryText"=EXCLUDED."salaryText",
           "sourceUrl"=EXCLUDED."sourceUrl","applyUrl"=EXCLUDED."applyUrl","publishedAt"=EXCLUDED."publishedAt",
           "lastChangedAt"=CASE WHEN "CatalogJob"."hash" IS DISTINCT FROM EXCLUDED."hash" OR NOT "CatalogJob"."active" THEN EXCLUDED."lastChangedAt" ELSE "CatalogJob"."lastChangedAt" END,
           "active"=true,"hash"=EXCLUDED."hash","searchText"='',"skillKeys"=EXCLUDED."skillKeys","skillKeysVersion"=EXCLUDED."skillKeysVersion","skillKeysHash"=EXCLUDED."hash",
@@ -151,9 +154,15 @@ export async function publishCatalogBoard(
         WHERE "CatalogJob"."hash" IS DISTINCT FROM EXCLUDED."hash" OR NOT "CatalogJob"."active" OR "CatalogJob"."skillKeysVersion"<EXCLUDED."skillKeysVersion" OR "CatalogJob"."skillKeysHash" IS DISTINCT FROM EXCLUDED."hash" OR "CatalogJob"."facetsVersion"<EXCLUDED."facetsVersion" OR "CatalogJob"."facetsHash" IS DISTINCT FROM EXCLUDED."hash"
       `;
       }
-      // Jobs missing from the complete snapshot have closed.
+      // Jobs missing from the complete snapshot have closed. Retention deletes
+      // closed jobs nobody refers to, so delete them now: flipping "active"
+      // (an indexed column) would add a full set of search-index entries first.
+      const listed = jobs.map((j) => j.id);
+      await tx.$executeRaw`
+        DELETE FROM "CatalogJob" j WHERE j."boardId" = ${boardId} AND j.active
+          AND NOT (j.id = ANY(${listed}::text[])) AND ${unreferenced}`;
       await tx.catalogJob.updateMany({
-        where: { boardId, active: true, id: { notIn: jobs.map((j) => j.id) } },
+        where: { boardId, active: true, id: { notIn: listed } },
         data: { active: false, lastChangedAt: now },
       });
       await tx.catalogBoard.update({

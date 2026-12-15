@@ -215,8 +215,12 @@ test("with no capacity, existing jobs update, new jobs are skipped and validator
 test("retention deletes retired and stale jobs in batches but never referenced ones or user rows", async () => {
   const feed = jobs(30);
   await publishCatalogBoard(board.id, feed);
-  // Retire 20 jobs: they left the employer's feed.
-  await publishCatalogBoard(board.id, feed.slice(20));
+  // 20 retired jobs, as left by older releases (publishing now deletes
+  // unreferenced closures straight away).
+  await authDb.catalogJob.updateMany({
+    where: { id: { in: feed.slice(0, 20).map((j) => j.id) } },
+    data: { active: false },
+  });
   const retired = feed.slice(0, 20);
   await queue(retired[0]);
   await inWorkspace("alice", async () => {
@@ -340,6 +344,53 @@ test("a catalogue over its job cap trims the oldest unreferenced jobs, then comp
   assert.ok(room.databaseBytes < catalogBudget().budgetBytes * 0.92);
   assert.equal(room.writesAllowed, true);
   await assertCompanyRoom();
+});
+
+test("closing jobs deletes unreferenced ones and only marks referenced ones inactive", async () => {
+  const all = jobs(3);
+  await publishCatalogBoard(board.id, all);
+  await queue(all[0]);
+  const before = await userCounts();
+  await publishCatalogBoard(board.id, [all[2]]);
+  const kept = await authDb.catalogJob.findMany({
+    select: { id: true, active: true },
+  });
+  assert.deepEqual(
+    kept.sort((a, b) => a.id.localeCompare(b.id)),
+    [
+      { id: all[0].id, active: false },
+      { id: all[2].id, active: true },
+    ].sort((a, b) => a.id.localeCompare(b.id)),
+  );
+  assert.deepEqual(await userCounts(), before);
+});
+
+test("republishing rewrites no unchanged row, and a change elsewhere keeps the stored description", async () => {
+  // Hex text compresses only about 2:1, so 8 KB is stored out of line.
+  const long = Array.from({ length: 220 }, () => randomUUID()).join(" ");
+  const [job] = jobs(1, 0, long);
+  await publishCatalogBoard(board.id, [job]);
+  const version = async () =>
+    (
+      await authDb.$queryRaw<{ xmin: string; chunk: string | null }[]>`
+        SELECT xmin::text, pg_column_toast_chunk_id(description)::text chunk
+        FROM "CatalogJob" WHERE id = ${job.id}`
+    )[0];
+  const first = await version();
+  assert.ok(first.chunk, "description is stored out of line");
+  await publishCatalogBoard(board.id, [job]);
+  assert.deepEqual(await version(), first);
+  await publishCatalogBoard(board.id, [
+    { ...job, salaryText: "£50,000", hash: job.hash + "-changed" },
+  ]);
+  const changed = await version();
+  assert.notEqual(changed.xmin, first.xmin);
+  assert.equal(changed.chunk, first.chunk);
+  assert.equal(
+    (await authDb.catalogJob.findUniqueOrThrow({ where: { id: job.id } }))
+      .salaryText,
+    "£50,000",
+  );
 });
 
 test("storage-full errors get their own code and only codes are logged", async () => {

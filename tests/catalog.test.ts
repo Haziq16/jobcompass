@@ -418,13 +418,10 @@ test("complete snapshots close missing roles and mark genuine new arrivals witho
   });
   assert.equal(old.firstSeen.valueOf(), then.valueOf());
   assert.equal(old.lastChangedAt.valueOf(), then.valueOf());
+  // Closed and referenced by nobody: deleted rather than marked inactive.
   assert.equal(
-    (
-      await authDb.catalogJob.findUniqueOrThrow({
-        where: { id: initial[1].id },
-      })
-    ).active,
-    false,
+    await authDb.catalogJob.findUnique({ where: { id: initial[1].id } }),
+    null,
   );
   const recent = await inWorkspace("alice", () =>
     listCatalog(new URLSearchParams("since=24h&freshness=found")),
